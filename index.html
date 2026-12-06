@@ -153,24 +153,42 @@
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
-            <label class="text-[11px] text-gray-400 block mb-1">總本金 (HKD)</label>
+            <label class="text-xs text-gray-400 block mb-1">總本金 (HKD)</label>
             <input id="totalCapitalInput" type="number" step="10000" value="1000000" onchange="updatePortfolioConfig()"
               class="w-full bg-transparent text-base sm:text-lg font-bold font-mono text-white focus:outline-none border-b border-gray-700 focus:border-amber-400 pb-0.5" />
           </div>
           <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
-            <div class="text-[11px] text-gray-400 mb-1">長線投資倉位 (90%)</div>
+            <div class="text-xs text-gray-400 mb-1">長線核心目標 (90%)</div>
             <div id="longTermAllocDisplay" class="text-base sm:text-lg font-bold font-mono text-emerald-400">HK$900,000</div>
-            <div class="text-[10px] text-gray-500">核心複利 / 收息 / 低位收集</div>
+            <div id="longTermActualText" class="text-xs text-gray-400 mt-0.5">目前持倉: HK$0 (0%)</div>
           </div>
           <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
-            <div class="text-[11px] text-gray-400 mb-1">短線投機倉位 (10%)</div>
+            <div class="text-xs text-gray-400 mb-1">短線投機上限 (10%)</div>
             <div id="shortTermAllocDisplay" class="text-base sm:text-lg font-bold font-mono text-amber-400">HK$100,000</div>
-            <div class="text-[10px] text-gray-500">期權 / 期指 / 波段交易</div>
+            <div id="shortTermActualText" class="text-xs text-gray-400 mt-0.5">目前持倉: HK$0 (0%)</div>
           </div>
           <div class="bg-[#0B0F19] border border-red-500/30 rounded-lg p-3">
-            <div class="text-[11px] text-red-400 mb-1">單筆 2% 最大止蝕額</div>
+            <div class="text-xs text-red-400 mb-1">單筆 2% 最大止蝕額</div>
             <div id="maxRiskDisplay" class="text-base sm:text-lg font-bold font-mono text-red-400">HK$20,000</div>
-            <div class="text-[10px] text-gray-500">嚴格執行單筆風險上限</div>
+            <div id="drawdownBufferText" class="text-xs text-emerald-400 mt-0.5">距 2% 紅線尚餘: HK$20,000</div>
+          </div>
+        </div>
+
+        <!-- 90/10 Validation & 2% Drawdown Bar -->
+        <div class="mt-3 pt-3 border-t border-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div id="rule9010ValidationBox" class="flex items-center justify-between bg-[#0B0F19] border border-emerald-500/30 rounded-lg px-3 py-2">
+            <span class="text-gray-300">90% 長線 / 10% 短線合規檢核：</span>
+            <span id="rule9010Status" class="font-bold text-emerald-400">✅ 符合紀律</span>
+          </div>
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg px-3 py-2 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-gray-300">目前浮動虧損 (HKD):</span>
+              <input id="currentDrawdownInput" type="number" step="500" value="0" min="0" oninput="updateDrawdownGauge()"
+                class="w-24 text-right bg-gray-900 border border-gray-700 rounded px-2 py-0.5 font-mono text-red-400 focus:outline-none focus:border-red-400" />
+            </div>
+            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+              <div id="drawdownBar" class="bg-emerald-500 h-full rounded-full transition-all" style="width: 0%"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -220,7 +238,8 @@
       <div class="glass-card p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <!-- Asset Class Tabs -->
-          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5 text-sm">
+            <button onclick="setAssetFilter('OPPORTUNITIES')" data-cat="OPPORTUNITIES" class="cat-btn px-3 py-1.5 rounded-md bg-emerald-600 text-white font-bold">🔥 今日精選機會</button>
             <button onclick="setAssetFilter('ALL')" data-cat="ALL" class="cat-btn px-3 py-1.5 rounded-md bg-amber-500 text-obsidian font-bold">全部資產</button>
             <button onclick="setAssetFilter('US')" data-cat="US" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">美股 & ETF</button>
             <button onclick="setAssetFilter('HK')" data-cat="HK" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">港股期權/期指</button>
@@ -250,18 +269,36 @@
         </div>
       </div>
 
+      <!-- Today's Recommended Opportunities Panel (Playbook Engine) -->
+      <div id="opportunitiesPanel" class="hidden space-y-3">
+        <div class="glass-card p-4 border-emerald-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-base font-bold text-emerald-400">🔥 今日 Playbook 精選交易機會 (符合 R:R ≥ 1:3.0 與 2% 風控)</h3>
+              <p class="text-xs text-gray-400">依據你上傳的 Trading Playbook 規格書 (PB-01 ~ PB-14) 自動計算建議入場價、止損價、止賺價與落單類型</p>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 font-mono">Playbook Rule Engine Active</span>
+          </div>
+          <div id="opportunitiesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
       <!-- Asset Table -->
-      <div class="glass-card overflow-hidden">
+      <div id="assetTableCard" class="glass-card overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
             <thead>
               <tr class="bg-[#0B0F19] text-gray-400 border-b border-gray-800 uppercase tracking-wider text-xs">
                 <th class="py-3 px-3">標的 / 名稱</th>
+                <th class="py-3 px-2">倉位屬性 (90/10)</th>
                 <th class="py-3 px-2">衍生品標籤</th>
                 <th class="py-3 px-2 text-right">現價</th>
                 <th class="py-3 px-2 text-right">日內%</th>
                 <th class="py-3 px-3 min-w-[140px]">52週高低位百分位</th>
                 <th class="py-3 px-2 text-right">IV (%)</th>
+                <th class="py-3 px-2 text-right">持倉市值 (HKD)</th>
                 <th class="py-3 px-3 text-center">操作</th>
               </tr>
             </thead>
@@ -272,43 +309,43 @@
         </div>
       </div>
 
-      <!-- Module 2 Specialized Widgets Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- 11-Sector Breadth Radar -->
-        <div class="glass-card p-4 lg:col-span-2">
+      <!-- Module 2 Specialized Widgets Grid (Conditionally shown per tab!) -->
+      <div id="specializedWidgetsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- 11-Sector Breadth Radar (US / ALL only) -->
+        <div id="widgetSectorBreadth" class="glass-card p-4 lg:col-span-2">
           <div class="flex items-center justify-between mb-3">
             <div>
-              <h3 class="text-sm font-bold text-white">📡 美股 11 大板塊寬度雷達 (Sector Breadth)</h3>
-              <p class="text-[11px] text-gray-400">板塊內高於 50 日均線 / 上升家數佔比 (%)</p>
+              <h3 class="text-base font-bold text-white">📡 美股 11 大板塊寬度雷達 (Sector Breadth)</h3>
+              <p class="text-xs text-gray-400">板塊內高於 50 日均線 / 上升家數佔比 (%)</p>
             </div>
-            <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">S&P 500 Breadth</span>
+            <span class="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">S&P 500 Breadth</span>
           </div>
           <div class="h-56">
             <canvas id="sectorBreadthChart"></canvas>
           </div>
         </div>
 
-        <!-- Precious Metals & Crypto & FX Quick Panel -->
-        <div class="space-y-4">
-          <!-- Gold/Silver Ratio -->
-          <div class="glass-card p-4">
+        <!-- Precious Metals & FX Right Column -->
+        <div id="widgetSideCol" class="space-y-4">
+          <!-- Gold/Silver Ratio (METALS / ALL only) -->
+          <div id="widgetGoldSilver" class="glass-card p-4">
             <div class="flex items-center justify-between mb-2">
-              <h3 class="text-sm font-bold text-amber-400">🥇 金銀比 (Gold/Silver Ratio)</h3>
-              <span id="gsrBadge" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-mono">歷史中高位</span>
+              <h3 class="text-base font-bold text-amber-400">🥇 金銀比 (GOLD/Silver Ratio)</h3>
+              <span id="gsrBadge" class="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-mono">歷史中高位</span>
             </div>
             <div class="flex items-baseline gap-2">
-              <span id="gsrValue" class="text-2xl font-bold font-mono text-white">85.4</span>
+              <span id="gsrValue" class="text-2xl font-bold font-mono text-white">118.9</span>
               <span class="text-xs text-gray-400">盎司白銀 / 1盎司黃金</span>
             </div>
-            <div class="mt-2 text-[11px] text-gray-400 space-y-1">
-              <div class="flex justify-between"><span>XAU/USD (GLD IV 推算日波幅):</span><span id="goldDailyRange" class="font-mono text-gray-200">±$24.5</span></div>
-              <div class="flex justify-between"><span>XAG/USD (SLV IV 推算日波幅):</span><span id="silverDailyRange" class="font-mono text-gray-200">±$0.62</span></div>
+            <div class="mt-2 text-xs text-gray-400 space-y-1">
+              <div class="flex justify-between"><span>GOLD (GLD IV 推算日波幅):</span><span id="goldDailyRange" class="font-mono text-gray-200">±$36.4</span></div>
+              <div class="flex justify-between"><span>SILVER (SLV IV 推算日波幅):</span><span id="silverDailyRange" class="font-mono text-gray-200">±$0.62</span></div>
             </div>
           </div>
 
-          <!-- FX Pip & Lot Calculator -->
-          <div class="glass-card p-4">
-            <h3 class="text-sm font-bold text-emerald-400 mb-2">💱 外匯手數與點值精算 (2% 止蝕)</h3>
+          <!-- FX Pip & Lot Calculator (FX / ALL only) -->
+          <div id="widgetFxCalc" class="glass-card p-4">
+            <h3 class="text-base font-bold text-emerald-400 mb-2">💱 外匯手數與點值精算 (2% 止蝕)</h3>
             <div class="grid grid-cols-2 gap-2 text-xs mb-2">
               <div>
                 <label class="text-[10px] text-gray-400">貨幣對</label>
@@ -745,40 +782,40 @@
     // ==================== DEFAULT MULTI-ASSET UNIVERSE ====================
     const DEFAULT_ASSETS = [
       // US Stocks & ETFs
-      { symbol: 'NVDA', name: 'NVIDIA Corp', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 138.60, changePct: 2.15, prevHigh: 140.20, prevLow: 134.80, high52: 152.89, low52: 47.32, iv: 52.4, mult: 100 },
-      { symbol: 'AAPL', name: 'Apple Inc', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 242.84, changePct: 0.65, prevHigh: 244.10, prevLow: 240.50, high52: 246.00, low52: 164.08, iv: 22.8, mult: 100 },
-      { symbol: 'TSLA', name: 'Tesla Inc', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 389.22, changePct: 3.40, prevHigh: 392.00, prevLow: 374.50, high52: 400.00, low52: 138.80, iv: 64.5, mult: 100 },
-      { symbol: 'META', name: 'Meta Platforms', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 623.77, changePct: 1.12, prevHigh: 628.00, prevLow: 615.20, high52: 632.00, low52: 344.78, iv: 34.2, mult: 100 },
-      { symbol: 'MSFT', name: 'Microsoft Corp', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 443.57, changePct: 0.42, prevHigh: 446.10, prevLow: 440.80, high52: 468.35, low52: 366.50, iv: 23.5, mult: 100 },
-      { symbol: 'SPY', name: 'SPDR S&P 500 ETF', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (0DTE/極高)', price: 607.81, changePct: 0.25, prevHigh: 608.90, prevLow: 605.40, high52: 609.00, low52: 466.43, iv: 13.8, mult: 100 },
-      { symbol: 'QQQ', name: 'Invesco QQQ Trust', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (0DTE/極高)', price: 526.48, changePct: 0.88, prevHigh: 528.20, prevLow: 521.10, high52: 529.00, low52: 395.20, iv: 18.4, mult: 100 },
-      { symbol: 'TLT', name: '20+ Yr Treasury ETF', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 93.45, changePct: -0.35, prevHigh: 94.20, prevLow: 92.80, high52: 101.64, low52: 87.90, iv: 16.2, mult: 100 },
-      { symbol: 'SGOV', name: '0-3 Month Treasury ETF', cat: 'US', currency: 'USD', hasDerivative: false, derivTag: '僅現貨 (收息現金池)', price: 100.42, changePct: 0.02, prevHigh: 100.44, prevLow: 100.39, high52: 100.75, low52: 100.05, iv: 1.5, mult: 1 },
+      { symbol: 'NVDA', name: 'NVIDIA Corp', cat: 'US', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 138.60, changePct: 2.15, prevHigh: 140.20, prevLow: 134.80, high52: 152.89, low52: 47.32, iv: 52.4, mult: 100 },
+      { symbol: 'AAPL', name: 'Apple Inc', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 242.84, changePct: 0.65, prevHigh: 244.10, prevLow: 240.50, high52: 246.00, low52: 164.08, iv: 22.8, mult: 100 },
+      { symbol: 'TSLA', name: 'Tesla Inc', cat: 'US', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 389.22, changePct: 3.40, prevHigh: 392.00, prevLow: 374.50, high52: 400.00, low52: 138.80, iv: 64.5, mult: 100 },
+      { symbol: 'META', name: 'Meta Platforms', cat: 'US', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 623.77, changePct: 1.12, prevHigh: 628.00, prevLow: 615.20, high52: 632.00, low52: 344.78, iv: 34.2, mult: 100 },
+      { symbol: 'MSFT', name: 'Microsoft Corp', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 443.57, changePct: 0.42, prevHigh: 446.10, prevLow: 440.80, high52: 468.35, low52: 366.50, iv: 23.5, mult: 100 },
+      { symbol: 'SPY', name: 'SPDR S&P 500 ETF', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (0DTE/極高)', price: 607.81, changePct: 0.25, prevHigh: 608.90, prevLow: 605.40, high52: 609.00, low52: 466.43, iv: 13.8, mult: 100 },
+      { symbol: 'QQQ', name: 'Invesco QQQ Trust', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (0DTE/極高)', price: 526.48, changePct: 0.88, prevHigh: 528.20, prevLow: 521.10, high52: 529.00, low52: 395.20, iv: 18.4, mult: 100 },
+      { symbol: 'TLT', name: '20+ Yr Treasury ETF', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 93.45, changePct: -0.35, prevHigh: 94.20, prevLow: 92.80, high52: 101.64, low52: 87.90, iv: 16.2, mult: 100 },
+      { symbol: 'SGOV', name: '0-3 Month Treasury ETF', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: false, derivTag: '僅現貨 (收息現金池)', price: 100.42, changePct: 0.02, prevHigh: 100.44, prevLow: 100.39, high52: 100.75, low52: 100.05, iv: 1.5, mult: 1 },
 
       // HKEX Options & Futures
-      { symbol: '0700.HK', name: '騰訊控股 Tencent', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TCH (100股/張 • ATM活躍)', price: 412.60, changePct: 1.45, prevHigh: 416.00, prevLow: 405.20, high52: 482.00, low52: 260.20, iv: 31.5, mult: 100 },
-      { symbol: '0388.HK', name: '香港交易所 HKEX', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: HEX (100股/張 • ATM活躍)', price: 304.20, changePct: 0.92, prevHigh: 308.00, prevLow: 299.40, high52: 397.80, low52: 212.20, iv: 33.8, mult: 100 },
-      { symbol: '0823.HK', name: '領展房產基金 Link REIT', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: LNK (100股/張 • ITM/ATM)', price: 34.15, changePct: -0.44, prevHigh: 34.60, prevLow: 33.85, high52: 43.80, low52: 29.55, iv: 24.0, mult: 100 },
-      { symbol: '2800.HK', name: '盈富基金 Tracker Fund', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TRF (5000股/張 • 期指聯動)', price: 20.12, changePct: 0.80, prevHigh: 20.28, prevLow: 19.86, high52: 23.40, low52: 15.02, iv: 22.4, mult: 5000 },
-      { symbol: '3466.HK', name: '恒生高股息30 ETF', cat: 'HK', currency: 'HKD', hasDerivative: false, derivTag: '僅現貨 (長線收息)', price: 15.80, changePct: 0.30, prevHigh: 15.90, prevLow: 15.65, high52: 17.20, low52: 13.10, iv: 18.0, mult: 100 },
+      { symbol: '0700.HK', name: '騰訊控股 Tencent', cat: 'HK', tier: 'SHORT', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TCH (100股/張 • ATM活躍)', price: 412.60, changePct: 1.45, prevHigh: 416.00, prevLow: 405.20, high52: 482.00, low52: 260.20, iv: 31.5, mult: 100 },
+      { symbol: '0388.HK', name: '香港交易所 HKEX', cat: 'HK', tier: 'SHORT', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: HEX (100股/張 • ATM活躍)', price: 304.20, changePct: 0.92, prevHigh: 308.00, prevLow: 299.40, high52: 397.80, low52: 212.20, iv: 33.8, mult: 100 },
+      { symbol: '0823.HK', name: '領展房產基金 Link REIT', cat: 'HK', tier: 'LONG', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: LNK (100股/張 • ITM/ATM)', price: 34.15, changePct: -0.44, prevHigh: 34.60, prevLow: 33.85, high52: 43.80, low52: 29.55, iv: 24.0, mult: 100 },
+      { symbol: '2800.HK', name: '盈富基金 Tracker Fund', cat: 'HK', tier: 'LONG', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TRF (5000股/張 • 期指聯動)', price: 20.12, changePct: 0.80, prevHigh: 20.28, prevLow: 19.86, high52: 23.40, low52: 15.02, iv: 22.4, mult: 5000 },
+      { symbol: '3466.HK', name: '恒生高股息30 ETF', cat: 'HK', tier: 'LONG', holdingHkd: 0, currency: 'HKD', hasDerivative: false, derivTag: '僅現貨 (長線收息)', price: 15.80, changePct: 0.30, prevHigh: 15.90, prevLow: 15.65, high52: 17.20, low52: 13.10, iv: 18.0, mult: 100 },
 
-      // Precious Metals
-      { symbol: 'GC=F', name: '黃金期貨 / XAU/USD', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '期指/期權 (GLD IV 聯動)', price: 2658.40, changePct: 0.55, prevHigh: 2672.00, prevLow: 2635.00, high52: 2801.80, low52: 1984.00, iv: 15.6, mult: 100 },
-      { symbol: 'GLD', name: 'SPDR Gold Shares', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 244.20, changePct: 0.52, prevHigh: 245.50, prevLow: 242.10, high52: 257.70, low52: 183.50, iv: 15.6, mult: 100 },
-      { symbol: 'SI=F', name: '白銀期貨 / XAG/USD', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '期指/期權 (SLV IV 聯動)', price: 31.12, changePct: 1.18, prevHigh: 31.65, prevLow: 30.40, high52: 35.07, low52: 21.92, iv: 29.8, mult: 5000 },
-      { symbol: 'SLV', name: 'iShares Silver Trust', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 28.45, changePct: 1.15, prevHigh: 28.90, prevLow: 27.85, high52: 31.80, low52: 20.15, iv: 29.8, mult: 100 },
+      // Precious Metals (GOLD around US$3700)
+      { symbol: 'GC=F', name: '黃金期貨 / GOLD', cat: 'METALS', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '期指/期權 (GLD IV 聯動)', price: 3705.00, changePct: 0.55, prevHigh: 3725.00, prevLow: 3680.00, high52: 3780.00, low52: 2550.00, iv: 15.6, mult: 100 },
+      { symbol: 'GLD', name: 'SPDR Gold Shares', cat: 'METALS', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 341.20, changePct: 0.52, prevHigh: 343.00, prevLow: 338.80, high52: 348.50, low52: 235.00, iv: 15.6, mult: 100 },
+      { symbol: 'SI=F', name: '白銀期貨 / SILVER', cat: 'METALS', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '期指/期權 (SLV IV 聯動)', price: 38.40, changePct: 1.18, prevHigh: 39.10, prevLow: 37.60, high52: 41.20, low52: 26.50, iv: 29.8, mult: 5000 },
+      { symbol: 'SLV', name: 'iShares Silver Trust', cat: 'METALS', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 35.10, changePct: 1.15, prevHigh: 35.75, prevLow: 34.40, high52: 37.80, low52: 24.10, iv: 29.8, mult: 100 },
 
       // FX
-      { symbol: 'DX-Y.NYB', name: '美元指數 DXY', cat: 'FX', currency: 'USD', hasDerivative: true, derivTag: '期指 (ICE DXY)', price: 106.05, changePct: 0.18, prevHigh: 106.40, prevLow: 105.60, high52: 108.07, low52: 100.16, iv: 7.4, mult: 1000 },
-      { symbol: 'USDHKD=X', name: '美元/港元 USD/HKD', cat: 'FX', currency: 'HKD', hasDerivative: true, derivTag: '外匯期貨 / 現貨', price: 7.7785, changePct: 0.01, prevHigh: 7.7820, prevLow: 7.7740, high52: 7.8350, low52: 7.7620, iv: 1.2, mult: 100000 },
-      { symbol: 'AUDHKD=X', name: '澳元/港元 AUD/HKD', cat: 'FX', currency: 'HKD', hasDerivative: true, derivTag: '外匯現貨 / CFD', price: 4.9850, changePct: -0.32, prevHigh: 5.0120, prevLow: 4.9680, high52: 5.3900, low52: 4.9200, iv: 9.8, mult: 100000 },
-      { symbol: 'USDJPY=X', name: '美元/日圓 USD/JPY', cat: 'FX', currency: 'JPY', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 150.15, changePct: 0.28, prevHigh: 150.85, prevLow: 149.20, high52: 161.95, low52: 139.58, iv: 10.6, mult: 100000 },
-      { symbol: 'EURUSD=X', name: '歐元/美元 EUR/USD', cat: 'FX', currency: 'USD', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 1.0568, changePct: -0.15, prevHigh: 1.0610, prevLow: 1.0535, high52: 1.1214, low52: 1.0332, iv: 7.8, mult: 100000 },
-      { symbol: 'GBPUSD=X', name: '英鎊/美元 GBP/USD', cat: 'FX', currency: 'USD', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 1.2742, changePct: -0.08, prevHigh: 1.2790, prevLow: 1.2705, high52: 1.3434, low52: 1.2299, iv: 8.2, mult: 100000 },
+      { symbol: 'DX-Y.NYB', name: '美元指數 DXY', cat: 'FX', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '期指 (ICE DXY)', price: 106.05, changePct: 0.18, prevHigh: 106.40, prevLow: 105.60, high52: 108.07, low52: 100.16, iv: 7.4, mult: 1000 },
+      { symbol: 'USDHKD=X', name: '美元/港元 USD/HKD', cat: 'FX', tier: 'LONG', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: '外匯期貨 / 現貨', price: 7.7785, changePct: 0.01, prevHigh: 7.7820, prevLow: 7.7740, high52: 7.8350, low52: 7.7620, iv: 1.2, mult: 100000 },
+      { symbol: 'AUDHKD=X', name: '澳元/港元 AUD/HKD', cat: 'FX', tier: 'SHORT', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: '外匯現貨 / CFD', price: 4.9850, changePct: -0.32, prevHigh: 5.0120, prevLow: 4.9680, high52: 5.3900, low52: 4.9200, iv: 9.8, mult: 100000 },
+      { symbol: 'USDJPY=X', name: '美元/日圓 USD/JPY', cat: 'FX', tier: 'SHORT', holdingHkd: 0, currency: 'JPY', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 150.15, changePct: 0.28, prevHigh: 150.85, prevLow: 149.20, high52: 161.95, low52: 139.58, iv: 10.6, mult: 100000 },
+      { symbol: 'EURUSD=X', name: '歐元/美元 EUR/USD', cat: 'FX', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 1.0568, changePct: -0.15, prevHigh: 1.0610, prevLow: 1.0535, high52: 1.1214, low52: 1.0332, iv: 7.8, mult: 100000 },
+      { symbol: 'GBPUSD=X', name: '英鎊/美元 GBP/USD', cat: 'FX', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 1.2742, changePct: -0.08, prevHigh: 1.2790, prevLow: 1.2705, high52: 1.3434, low52: 1.2299, iv: 8.2, mult: 100000 },
 
       // Crypto (365-day base)
-      { symbol: 'BTC-USD', name: '比特幣 Bitcoin (IBIT)', cat: 'CRYPTO', currency: 'USD', hasDerivative: true, derivTag: '美股IBIT期權 / 加密期權 (365日)', price: 99850.00, changePct: 2.85, prevHigh: 101500.00, prevLow: 96400.00, high52: 103900.00, low52: 38500.00, iv: 62.0, mult: 1 },
-      { symbol: 'ETH-USD', name: '以太坊 Ethereum (ETHA)', cat: 'CRYPTO', currency: 'USD', hasDerivative: true, derivTag: '美股ETHA期權 / 加密期權 (365日)', price: 3985.00, changePct: 3.60, prevHigh: 4050.00, prevLow: 3810.00, high52: 4093.00, low52: 2111.00, iv: 74.5, mult: 1 }
+      { symbol: 'BTC-USD', name: '比特幣 Bitcoin (IBIT)', cat: 'CRYPTO', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股IBIT期權 / 加密期權 (365日)', price: 99850.00, changePct: 2.85, prevHigh: 101500.00, prevLow: 96400.00, high52: 103900.00, low52: 38500.00, iv: 62.0, mult: 1 },
+      { symbol: 'ETH-USD', name: '以太坊 Ethereum (ETHA)', cat: 'CRYPTO', tier: 'SHORT', holdingHkd: 0, currency: 'USD', hasDerivative: true, derivTag: '美股ETHA期權 / 加密期權 (365日)', price: 3985.00, changePct: 3.60, prevHigh: 4050.00, prevLow: 3810.00, high52: 4093.00, low52: 2111.00, iv: 74.5, mult: 1 }
     ];
 
     const SECTOR_BREADTH_DATA = [
@@ -1021,7 +1058,7 @@
         { k: 'EUR/USD', v: fxRates.EURUSD.toFixed(4) },
         { k: 'DXY', v: fxRates.DXY.toFixed(2) },
         { k: 'BTC', v: '$' + Math.round(assets.find(a => a.symbol === 'BTC-USD')?.price || 0).toLocaleString() },
-        { k: 'XAU', v: '$' + (assets.find(a => a.symbol === 'GC=F')?.price || 0).toFixed(1) }
+        { k: 'GOLD', v: '$' + (assets.find(a => a.symbol === 'GC=F')?.price || 0).toFixed(1) }
       ];
       document.getElementById('fxStrip').innerHTML = items.map(i =>
         `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-900 border border-gray-800"><span class="text-gray-400">${i.k}</span><span class="text-white font-semibold">${i.v}</span></span>`
@@ -1059,12 +1096,184 @@
       currentCat = cat;
       document.querySelectorAll('.cat-btn').forEach(btn => {
         if (btn.dataset.cat === cat) {
-          btn.className = 'cat-btn px-3 py-1.5 rounded-md bg-amber-500 text-obsidian font-bold';
+          btn.className = cat === 'OPPORTUNITIES'
+            ? 'cat-btn px-3 py-1.5 rounded-md bg-emerald-600 text-white font-bold'
+            : 'cat-btn px-3 py-1.5 rounded-md bg-amber-500 text-obsidian font-bold';
         } else {
           btn.className = 'cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700';
         }
       });
+
+      const isOpp = cat === 'OPPORTUNITIES';
+      document.getElementById('opportunitiesPanel').classList.toggle('hidden', !isOpp);
+      document.getElementById('assetTableCard').classList.toggle('hidden', isOpp);
+
+      // Show specialized widgets ONLY in their relevant tabs!
+      const showUS = (cat === 'ALL' || cat === 'US');
+      const showMetals = (cat === 'ALL' || cat === 'METALS');
+      const showFX = (cat === 'ALL' || cat === 'FX');
+      const showGrid = !isOpp && (showUS || showMetals || showFX);
+
+      document.getElementById('specializedWidgetsGrid').classList.toggle('hidden', !showGrid);
+      document.getElementById('widgetSectorBreadth').classList.toggle('hidden', !showUS);
+      document.getElementById('widgetGoldSilver').classList.toggle('hidden', !showMetals);
+      document.getElementById('widgetFxCalc').classList.toggle('hidden', !showFX);
+      document.getElementById('widgetSideCol').classList.toggle('hidden', !(showMetals || showFX));
+
+      if (isOpp) {
+        renderOpportunities();
+      } else {
+        renderAssetTable();
+      }
+    }
+
+    function renderOpportunities() {
+      // Evaluate assets against uploaded Playbook rules (PB-01, PB-07, PB-08, PB-12, PB-14)
+      const candidates = assets.map(a => {
+        const pct52 = calc52WeekPct(a);
+        const dailyVol = a.price * (a.iv / 100) / Math.sqrt(a.cat === 'CRYPTO' ? 365 : 252);
+        let pbCode = '', strategy = '', orderType = 'Limit', entry = a.price, stop = 0, target = 0, reason = '';
+
+        if (pct52 >= 80 && a.hasDerivative) {
+          pbCode = 'PB-08 / PB-14';
+          strategy = '右側向上突破交易(VCP)(短線移動平均線止損)';
+          orderType = 'Stop-Limit (止損限價單)';
+          entry = Number((a.prevHigh * 1.002).toFixed(a.cat === 'FX' ? 4 : 2));
+          stop = Number((entry - Math.max(dailyVol * 1.5, entry * 0.025)).toFixed(a.cat === 'FX' ? 4 : 2));
+          target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
+          reason = `處於 52 週強勢突破區 (${pct52.toFixed(0)}%)，符合 Stage 2 順勢突破與 1:3.0 風報比門檻。`;
+        } else if (pct52 <= 30) {
+          pbCode = 'PB-01 / PB-07';
+          strategy = '低位收集期左側分段儲貨';
+          orderType = 'Limit (限價單)';
+          entry = Number((a.prevLow * 1.005).toFixed(a.cat === 'FX' ? 4 : 2));
+          stop = Number((entry - Math.max(dailyVol * 1.8, entry * 0.03)).toFixed(a.cat === 'FX' ? 4 : 2));
+          target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
+          reason = `處於 52 週低位收集區 (${pct52.toFixed(0)}%)，適合 Limit 掛單於支持位分段吸納。`;
+        } else if (a.hasDerivative && a.iv > 30 && pct52 >= 50) {
+          pbCode = 'PB-01';
+          strategy = '支持位買入';
+          orderType = 'Limit (限價單)';
+          entry = Number(((a.prevHigh + a.prevLow) / 2).toFixed(a.cat === 'FX' ? 4 : 2));
+          stop = Number((a.prevLow - dailyVol * 0.8).toFixed(a.cat === 'FX' ? 4 : 2));
+          target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
+          reason = `整理區中軸回踩，IV ${a.iv.toFixed(1)}% 適合配合期權策略部署。`;
+        } else {
+          return null;
+        }
+        return { asset: a, pbCode, strategy, orderType, entry, stop, target, reason };
+      }).filter(Boolean).slice(0, 6);
+
+      document.getElementById('opportunitiesGrid').innerHTML = candidates.map(c => {
+        const tierBadge = c.asset.tier === 'LONG'
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-xs">長線 90%</span>'
+          : '<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 text-xs">短線 10%</span>';
+        return `
+          <div class="bg-[#0B0F19] border border-gray-800 hover:border-emerald-500/50 rounded-xl p-4 space-y-2.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-white text-base">${c.asset.symbol}</span>
+                <span class="text-xs text-gray-400">${c.asset.name}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${tierBadge}
+                <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-mono text-xs">${c.pbCode}</span>
+              </div>
+            </div>
+            <div class="text-xs text-amber-300 font-medium">📌 建議策略：${c.strategy}</div>
+            <div class="text-xs text-gray-400">${c.reason}</div>
+            <div class="grid grid-cols-3 gap-2 bg-gray-900/80 rounded-lg p-2.5 text-xs font-mono">
+              <div><div class="text-gray-400 font-sans">建議入場 (${c.orderType.split(' ')[0]})</div><div class="text-white font-bold text-sm">${c.entry}</div></div>
+              <div><div class="text-red-400 font-sans">止損 (Stop)</div><div class="text-red-400 font-bold text-sm">${c.stop}</div></div>
+              <div><div class="text-emerald-400 font-sans">止賺 (1:3.0)</div><div class="text-emerald-400 font-bold text-sm">${c.target}</div></div>
+            </div>
+            <button onclick="applyOpportunityToStrategy('${c.asset.symbol}', ${c.entry}, ${c.stop}, ${c.target}, '${c.strategy}')"
+              class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+              ⚡ 一鍵帶入策略精算器 (計算 2% 注碼 & 匯出 App 2)
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyOpportunityToStrategy(symbol, entry, stop, target, strategy) {
+      document.getElementById('stratAssetSelect').value = symbol;
+      document.getElementById('stratEntry').value = entry;
+      document.getElementById('stratStop').value = stop;
+      document.getElementById('stratTarget').value = target;
+      const sel = document.getElementById('stratType');
+      for (let i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === strategy) { sel.selectedIndex = i; break; }
+      }
+      recalcStrategy();
+      switchSection('strategy');
+      showToast(`已將 ${symbol} Playbook 建議帶入策略精算器`);
+    }
+
+    function toggleAssetTier(symbol) {
+      const a = assets.find(x => x.symbol === symbol);
+      if (!a) return;
+      a.tier = a.tier === 'LONG' ? 'SHORT' : 'LONG';
+      saveMarketCache('CACHED');
       renderAssetTable();
+      validate9010AndDrawdown();
+    }
+
+    function updateAssetHolding(symbol, val) {
+      const a = assets.find(x => x.symbol === symbol);
+      if (!a) return;
+      a.holdingHkd = Math.max(0, Number(val) || 0);
+      saveMarketCache('CACHED');
+      validate9010AndDrawdown();
+    }
+
+    function validate9010AndDrawdown() {
+      const cap = portfolioConfig.totalCapital || 1000000;
+      const longSum = assets.filter(a => a.tier === 'LONG').reduce((s, a) => s + (Number(a.holdingHkd) || 0), 0);
+      const shortSum = assets.filter(a => a.tier === 'SHORT').reduce((s, a) => s + (Number(a.holdingHkd) || 0), 0);
+      const longPct = (longSum / cap) * 100;
+      const shortPct = (shortSum / cap) * 100;
+
+      document.getElementById('longTermActualText').textContent = `目前持倉: HK$${Math.round(longSum).toLocaleString()} (${longPct.toFixed(1)}%)`;
+      document.getElementById('shortTermActualText').textContent = `目前持倉: HK$${Math.round(shortSum).toLocaleString()} (${shortPct.toFixed(1)}%)`;
+
+      const maxShortPct = portfolioConfig.shortTermPct * 100;
+      const box = document.getElementById('rule9010ValidationBox');
+      const status = document.getElementById('rule9010Status');
+      if (shortPct > maxShortPct) {
+        box.className = 'flex items-center justify-between bg-red-500/10 border border-red-500/40 rounded-lg px-3 py-2';
+        status.className = 'font-bold text-red-400';
+        status.textContent = `🔴 短線超標 (${shortPct.toFixed(1)}% > ${maxShortPct.toFixed(0)}%)`;
+      } else {
+        box.className = 'flex items-center justify-between bg-[#0B0F19] border border-emerald-500/30 rounded-lg px-3 py-2';
+        status.className = 'font-bold text-emerald-400';
+        status.textContent = `✅ 符合 90/10 紀律 (短線 ${shortPct.toFixed(1)}%)`;
+      }
+      updateDrawdownGauge();
+    }
+
+    function updateDrawdownGauge() {
+      const maxRiskHkd = portfolioConfig.totalCapital * portfolioConfig.maxRiskPct;
+      const dd = Math.max(0, Number(document.getElementById('currentDrawdownInput')?.value) || 0);
+      const buffer = Math.max(0, maxRiskHkd - dd);
+      const usedPct = maxRiskHkd > 0 ? Math.min(100, (dd / maxRiskHkd) * 100) : 0;
+
+      const txt = document.getElementById('drawdownBufferText');
+      const bar = document.getElementById('drawdownBar');
+      if (dd >= maxRiskHkd) {
+        txt.textContent = `🔴 已觸及 2% 紅線！立即停止開新倉`;
+        txt.className = 'text-xs text-red-400 font-bold mt-0.5';
+        bar.className = 'bg-red-500 h-full rounded-full transition-all';
+      } else if (usedPct >= 70) {
+        txt.textContent = `🟡 距 2% 紅線尚餘: HK$${Math.round(buffer).toLocaleString()}`;
+        txt.className = 'text-xs text-amber-400 mt-0.5';
+        bar.className = 'bg-amber-500 h-full rounded-full transition-all';
+      } else {
+        txt.textContent = `🟢 距 2% 紅線尚餘: HK$${Math.round(buffer).toLocaleString()}`;
+        txt.className = 'text-xs text-emerald-400 mt-0.5';
+        bar.className = 'bg-emerald-500 h-full rounded-full transition-all';
+      }
+      bar.style.width = `${usedPct}%`;
     }
 
     function toggleQuickFilter(key) {
@@ -1104,7 +1313,7 @@
 
       const tbody = document.getElementById('assetTableBody');
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-gray-500">沒有符合條件的標的</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-gray-500">沒有符合條件的標的</td></tr>`;
         return;
       }
 
@@ -1114,21 +1323,25 @@
         const chgColor = a.changePct >= 0 ? 'text-emerald-400' : 'text-red-400';
         const chgSign = a.changePct >= 0 ? '+' : '';
         const derivBadge = a.hasDerivative
-          ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px]">${a.derivTag}</span>`
-          : `<span class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 text-[11px]">${a.derivTag}</span>`;
+          ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs">${a.derivTag}</span>`
+          : `<span class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 text-xs">${a.derivTag}</span>`;
+        const tierBtn = a.tier === 'LONG'
+          ? `<button onclick="toggleAssetTier('${a.symbol}')" title="點擊切換長線/短線" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs hover:opacity-80">長線 90%</button>`
+          : `<button onclick="toggleAssetTier('${a.symbol}')" title="點擊切換長線/短線" class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs hover:opacity-80">短線 10%</button>`;
         const ivBadge = a.iv > 40 ? 'text-amber-400 font-bold' : 'text-gray-300';
 
         return `
           <tr class="hover:bg-cardHover transition">
             <td class="py-2.5 px-3">
               <div class="font-mono font-bold text-white">${a.symbol}</div>
-              <div class="text-[11px] text-gray-400">${a.name}</div>
+              <div class="text-xs text-gray-400">${a.name}</div>
             </td>
+            <td class="py-2.5 px-2 whitespace-nowrap">${tierBtn}</td>
             <td class="py-2.5 px-2">${derivBadge}</td>
             <td class="py-2.5 px-2 text-right font-mono font-semibold text-white">${formatPrice(a.price, a.cat)}</td>
             <td class="py-2.5 px-2 text-right font-mono ${chgColor}">${chgSign}${a.changePct.toFixed(2)}%</td>
             <td class="py-2.5 px-3">
-              <div class="flex items-center justify-between text-[10px] font-mono text-gray-400 mb-1">
+              <div class="flex items-center justify-between text-xs font-mono text-gray-400 mb-1">
                 <span>${formatPrice(a.low52, a.cat)}</span>
                 <span class="text-white font-bold">${pct52.toFixed(0)}%</span>
                 <span>${formatPrice(a.high52, a.cat)}</span>
@@ -1138,13 +1351,18 @@
               </div>
             </td>
             <td class="py-2.5 px-2 text-right font-mono ${ivBadge}">${a.iv.toFixed(1)}%</td>
+            <td class="py-2.5 px-2 text-right">
+              <input type="number" step="5000" min="0" value="${a.holdingHkd || 0}" onchange="updateAssetHolding('${a.symbol}', this.value)"
+                class="w-24 text-right bg-[#0B0F19] border border-gray-700 rounded px-2 py-1 font-mono text-xs text-white focus:border-amber-400 focus:outline-none" />
+            </td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
-              <button onclick="openInVolatility('${a.symbol}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-amber-500 hover:text-obsidian text-amber-400 text-[11px] transition mr-1">波幅</button>
-              <button onclick="openInStrategy('${a.symbol}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-emerald-500 hover:text-obsidian text-emerald-400 text-[11px] transition">策略</button>
+              <button onclick="openInVolatility('${a.symbol}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-amber-500 hover:text-obsidian text-amber-400 text-xs transition mr-1">波幅</button>
+              <button onclick="openInStrategy('${a.symbol}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-emerald-500 hover:text-obsidian text-emerald-400 text-xs transition">策略</button>
             </td>
           </tr>
         `;
       }).join('');
+      validate9010AndDrawdown();
     }
 
     function formatPrice(p, cat) {
