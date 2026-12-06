@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="zh-HK" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>投資策略與波幅專家台 | App 3: Multi-Asset & Options Strategy Expert</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0B0F19',
+            card: '#111827',
+            cardHover: '#1A2234',
+            borderDark: '#1F2937',
+            emeraldBull: '#10B981',
+            coralBear: '#EF4444',
+            amberOpt: '#F59E0B',
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B0F19;
+      color: #F3F4F6;
+      font-size: 14px;
+      line-height: 1.5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang HK", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B0F19; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4B5563; }
+    .glass-card {
+      background: #111827;
+      border: 1px solid #1F2937;
+      border-radius: 0.75rem;
+    }
+    .pulse-dot {
+      animation: pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .tab-active {
+      background-color: rgba(245, 158, 11, 0.15);
+      color: #F59E0B;
+      border-color: #F59E0B;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- ==================== MODULE 0: TOP LIVE STATUS & SYNC BAR ==================== -->
+  <header class="sticky top-0 z-40 bg-[#0B0F19]/95 backdrop-blur-md border-b border-gray-800">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-emerald-500 flex items-center justify-center font-bold text-obsidian text-sm shadow-lg">
+            A3
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">
+              投資策略與波幅專家台 <span class="hidden md:inline text-amber-400 font-normal text-xs ml-1">Multi-Asset & Options Expert</span>
+            </h1>
+            <p class="text-[11px] text-gray-400 flex items-center gap-1.5">
+              <span>100% Local-First</span>
+              <span>•</span>
+              <span>基準貨幣: <strong class="text-amber-400">HKD</strong></span>
+              <span class="hidden sm:inline">•</span>
+              <span class="hidden sm:inline text-emerald-400">與 App 1 / App 2 無縫對接</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Status & Controls -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <!-- Status Pill -->
+          <div id="statusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-medium">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
+            <span id="statusText">Cached</span>
+            <span class="text-gray-500">|</span>
+            <span id="lastUpdatedTime" class="font-mono text-gray-300">--:--:-- HKT</span>
+          </div>
+
+          <!-- Polling Selector -->
+          <div class="flex items-center bg-gray-900 border border-gray-800 rounded-lg px-2 py-1 gap-1.5">
+            <label class="flex items-center gap-1 cursor-pointer select-none text-gray-300">
+              <input id="autoPollToggle" type="checkbox" checked class="accent-emerald-500 rounded" />
+              <span class="hidden sm:inline">自動刷新</span>
+            </label>
+            <select id="pollIntervalSelect" class="bg-transparent text-amber-400 font-mono focus:outline-none cursor-pointer">
+              <option value="15000" class="bg-gray-900">15s</option>
+              <option value="60000" selected class="bg-gray-900">60s</option>
+              <option value="300000" class="bg-gray-900">5m</option>
+            </select>
+          </div>
+
+          <!-- Refresh Now -->
+          <button id="refreshNowBtn" onclick="refreshMarketData(true)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition flex items-center gap-1">
+            <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span class="hidden sm:inline">立即刷新</span>
+          </button>
+
+          <!-- Settings / User Details / Sync Modal Button -->
+          <button onclick="toggleModal('syncModal')" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm transition">
+            ⚙️ 個人設定 / 備份
+          </button>
+        </div>
+      </div>
+
+      <!-- FX Ticker Strip -->
+      <div id="fxStrip" class="mt-2 pt-2 border-t border-gray-800/70 flex items-center gap-3 overflow-x-auto text-[11px] font-mono text-gray-300 whitespace-nowrap pb-0.5">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTAINER ==================== -->
+  <main class="max-w-[1600px] mx-auto px-3 sm:px-5 pt-4 space-y-5">
+
+    <!-- ==================== MODULE 1: PORTFOLIO CONFIG & RISK BANNER ==================== -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Portfolio Summary Cards -->
+      <div class="lg:col-span-8 glass-card p-4 flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-amber-400 font-bold text-base">📊 倉位聯動與風險中樞</span>
+            <span id="userProfileBadge" class="text-xs px-2.5 py-0.5 rounded bg-gray-800 text-gray-300 font-mono">本地用戶</span>
+          </div>
+          <div class="text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+            💡 紀律提醒：每月投機利潤應撥入長線被動收入倉位
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <label class="text-[11px] text-gray-400 block mb-1">總本金 (HKD)</label>
+            <input id="totalCapitalInput" type="number" step="10000" value="1000000" onchange="updatePortfolioConfig()"
+              class="w-full bg-transparent text-base sm:text-lg font-bold font-mono text-white focus:outline-none border-b border-gray-700 focus:border-amber-400 pb-0.5" />
+          </div>
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <div class="text-[11px] text-gray-400 mb-1">長線投資倉位 (90%)</div>
+            <div id="longTermAllocDisplay" class="text-base sm:text-lg font-bold font-mono text-emerald-400">HK$900,000</div>
+            <div class="text-[10px] text-gray-500">核心複利 / 收息 / 低位收集</div>
+          </div>
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <div class="text-[11px] text-gray-400 mb-1">短線投機倉位 (10%)</div>
+            <div id="shortTermAllocDisplay" class="text-base sm:text-lg font-bold font-mono text-amber-400">HK$100,000</div>
+            <div class="text-[10px] text-gray-500">期權 / 期指 / 波段交易</div>
+          </div>
+          <div class="bg-[#0B0F19] border border-red-500/30 rounded-lg p-3">
+            <div class="text-[11px] text-red-400 mb-1">單筆 2% 最大止蝕額</div>
+            <div id="maxRiskDisplay" class="text-base sm:text-lg font-bold font-mono text-red-400">HK$20,000</div>
+            <div class="text-[10px] text-gray-500">嚴格執行單筆風險上限</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Doughnut Chart Card -->
+      <div class="lg:col-span-4 glass-card p-4 flex items-center justify-between gap-4">
+        <div class="w-28 h-28 sm:w-32 sm:h-32 flex-shrink-0">
+          <canvas id="allocationChart"></canvas>
+        </div>
+        <div class="flex-1 space-y-2 text-xs">
+          <div class="font-bold text-gray-200">資金安全結構</div>
+          <div class="flex justify-between text-gray-400">
+            <span>長線核心 (90%)</span>
+            <span class="font-mono text-emerald-400" id="chartLongText">90%</span>
+          </div>
+          <div class="flex justify-between text-gray-400">
+            <span>短線投機 (10%)</span>
+            <span class="font-mono text-amber-400" id="chartShortText">10%</span>
+          </div>
+          <div class="flex justify-between text-gray-400 pt-1 border-t border-gray-800">
+            <span>單筆止蝕紅線</span>
+            <span class="font-mono text-red-400">2.0%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== NAVIGATION TABS ==================== -->
+    <nav class="flex items-center gap-2 overflow-x-auto pb-1">
+      <button onclick="switchSection('screener')" id="nav-screener" class="nav-btn tab-active px-3.5 py-2 rounded-lg border border-gray-800 text-xs sm:text-sm font-medium whitespace-nowrap transition">
+        🎯 1. 期權優先篩選與全資產
+      </button>
+      <button onclick="switchSection('volatility')" id="nav-volatility" class="nav-btn px-3.5 py-2 rounded-lg border border-gray-800 bg-card text-gray-300 hover:text-white text-xs sm:text-sm font-medium whitespace-nowrap transition">
+        📐 2. 波幅錐形與時間窗
+      </button>
+      <button onclick="switchSection('strategy')" id="nav-strategy" class="nav-btn px-3.5 py-2 rounded-lg border border-gray-800 bg-card text-gray-300 hover:text-white text-xs sm:text-sm font-medium whitespace-nowrap transition">
+        ⚡ 3. 策略精算與 App 2 對接
+      </button>
+      <button onclick="switchSection('toolbox')" id="nav-toolbox" class="nav-btn px-3.5 py-2 rounded-lg border border-gray-800 bg-card text-gray-300 hover:text-white text-xs sm:text-sm font-medium whitespace-nowrap transition">
+        🧰 4. 期權與風控工具箱
+      </button>
+    </nav>
+
+    <!-- ==================== SECTION 1: OPTIONS-FIRST SCREENER & MULTI-ASSET (MOD 1 & 2) ==================== -->
+    <section id="sec-screener" class="space-y-4">
+      <!-- Filter Bar -->
+      <div class="glass-card p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Asset Class Tabs -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button onclick="setAssetFilter('ALL')" data-cat="ALL" class="cat-btn px-3 py-1.5 rounded-md bg-amber-500 text-obsidian font-bold">全部資產</button>
+            <button onclick="setAssetFilter('US')" data-cat="US" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">美股 & ETF</button>
+            <button onclick="setAssetFilter('HK')" data-cat="HK" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">港股期權/期指</button>
+            <button onclick="setAssetFilter('METALS')" data-cat="METALS" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">貴金屬</button>
+            <button onclick="setAssetFilter('FX')" data-cat="FX" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">外匯 FX</button>
+            <button onclick="setAssetFilter('CRYPTO')" data-cat="CRYPTO" class="cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700">加密貨幣</button>
+          </div>
+
+          <!-- Search & Priority Toggle -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="assetSearchInput" type="text" placeholder="搜尋代號 / 名稱 / HKATS..." oninput="renderAssetTable()"
+              class="bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400 w-44 sm:w-56" />
+            <label class="flex items-center gap-1.5 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-400 px-2.5 py-1.5 rounded-lg cursor-pointer select-none">
+              <input id="optionsPriorityToggle" type="checkbox" checked onchange="renderAssetTable()" class="accent-amber-500" />
+              <span>有期權/期貨置頂</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Quick Smart Filters -->
+        <div class="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-gray-800">
+          <span class="text-gray-400">快捷篩選:</span>
+          <button onclick="toggleQuickFilter('optionsOnly')" id="qf-optionsOnly" class="qf-btn px-2.5 py-1 rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-amber-400 transition">僅看有期權標的</button>
+          <button onclick="toggleQuickFilter('breakout')" id="qf-breakout" class="qf-btn px-2.5 py-1 rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-emerald-400 transition">52週強勢突破區 (&gt;80%)</button>
+          <button onclick="toggleQuickFilter('accumulate')" id="qf-accumulate" class="qf-btn px-2.5 py-1 rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-blue-400 transition">低位收集區 (&lt;25%)</button>
+          <button onclick="toggleQuickFilter('highIV')" id="qf-highIV" class="qf-btn px-2.5 py-1 rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-amber-400 transition">高 IV 賣方收租 (IV &gt; 40%)</button>
+        </div>
+      </div>
+
+      <!-- Asset Table -->
+      <div class="glass-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-[#0B0F19] text-gray-400 border-b border-gray-800 uppercase tracking-wider text-xs">
+                <th class="py-3 px-3">標的 / 名稱</th>
+                <th class="py-3 px-2">衍生品標籤</th>
+                <th class="py-3 px-2 text-right">現價</th>
+                <th class="py-3 px-2 text-right">日內%</th>
+                <th class="py-3 px-3 min-w-[140px]">52週高低位百分位</th>
+                <th class="py-3 px-2 text-right">IV (%)</th>
+                <th class="py-3 px-3 text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="assetTableBody" class="divide-y divide-gray-800/70">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Module 2 Specialized Widgets Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- 11-Sector Breadth Radar -->
+        <div class="glass-card p-4 lg:col-span-2">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">📡 美股 11 大板塊寬度雷達 (Sector Breadth)</h3>
+              <p class="text-[11px] text-gray-400">板塊內高於 50 日均線 / 上升家數佔比 (%)</p>
+            </div>
+            <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">S&P 500 Breadth</span>
+          </div>
+          <div class="h-56">
+            <canvas id="sectorBreadthChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Precious Metals & Crypto & FX Quick Panel -->
+        <div class="space-y-4">
+          <!-- Gold/Silver Ratio -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-amber-400">🥇 金銀比 (Gold/Silver Ratio)</h3>
+              <span id="gsrBadge" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-mono">歷史中高位</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="gsrValue" class="text-2xl font-bold font-mono text-white">85.4</span>
+              <span class="text-xs text-gray-400">盎司白銀 / 1盎司黃金</span>
+            </div>
+            <div class="mt-2 text-[11px] text-gray-400 space-y-1">
+              <div class="flex justify-between"><span>XAU/USD (GLD IV 推算日波幅):</span><span id="goldDailyRange" class="font-mono text-gray-200">±$24.5</span></div>
+              <div class="flex justify-between"><span>XAG/USD (SLV IV 推算日波幅):</span><span id="silverDailyRange" class="font-mono text-gray-200">±$0.62</span></div>
+            </div>
+          </div>
+
+          <!-- FX Pip & Lot Calculator -->
+          <div class="glass-card p-4">
+            <h3 class="text-sm font-bold text-emerald-400 mb-2">💱 外匯手數與點值精算 (2% 止蝕)</h3>
+            <div class="grid grid-cols-2 gap-2 text-xs mb-2">
+              <div>
+                <label class="text-[10px] text-gray-400">貨幣對</label>
+                <select id="fxPairSelect" onchange="calcFxLots()" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1 text-white font-mono">
+                  <option value="EURUSD=X">EUR/USD</option>
+                  <option value="GBPUSD=X">GBP/USD</option>
+                  <option value="USDJPY=X">USD/JPY</option>
+                  <option value="AUDHKD=X">AUD/HKD</option>
+                  <option value="USDHKD=X">USD/HKD</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] text-gray-400">止蝕點數 (Pips)</label>
+                <input id="fxStopPips" type="number" value="40" min="5" oninput="calcFxLots()" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1 text-white font-mono" />
+              </div>
+            </div>
+            <div class="bg-[#0B0F19] rounded-lg p-2.5 text-[11px] space-y-1 font-mono">
+              <div class="flex justify-between"><span class="text-gray-400">1 標準手點值 (HKD):</span><span id="fxStdPipHkd" class="text-white">HK$77.80</span></div>
+              <div class="flex justify-between"><span class="text-gray-400">2% 風險可開標準手:</span><span id="fxStdLots" class="text-emerald-400 font-bold">6.42 Lots</span></div>
+              <div class="flex justify-between"><span class="text-gray-400">對應迷你手 (10k):</span><span id="fxMiniLots" class="text-amber-400">64.2 Mini</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2: PROBABILITY CONE & VOLATILITY ENGINE (MOD 3) ==================== -->
+    <section id="sec-volatility" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Input Controls -->
+        <div class="lg:col-span-4 glass-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-amber-400">📐 波幅引擎參數設定</h2>
+            <span id="volDayBaseBadge" class="text-[11px] px-2 py-0.5 rounded bg-gray-800 text-gray-300 font-mono">252 交易日</span>
+          </div>
+
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">選擇標的</label>
+            <select id="volAssetSelect" onchange="onVolAssetChange()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-amber-400 focus:outline-none">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">最新現價</label>
+              <input id="volSpotInput" type="number" step="any" oninput="recalcVolatility()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">引伸波幅 IV (%)</label>
+              <input id="volIvInput" type="number" step="0.1" oninput="recalcVolatility()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-amber-400" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">上日最高 (Prev High)</label>
+              <input id="volPrevHighInput" type="number" step="any" oninput="recalcVolatility()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-emerald-400" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">上日最低 (Prev Low)</label>
+              <input id="volPrevLowInput" type="number" step="any" oninput="recalcVolatility()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-red-400" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-[#0B0F19] p-2.5 rounded-lg border border-gray-800 text-xs">
+            <span class="text-gray-400">上日平均價 (High+Low)/2:</span>
+            <span id="volPrevMidDisplay" class="font-mono font-bold text-white">--</span>
+          </div>
+
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-gray-400">年化折算日數基數:</span>
+            <div class="flex gap-1.5">
+              <button onclick="setVolDaysBase(252)" id="btnDays252" class="px-2.5 py-1 rounded bg-amber-500 text-obsidian font-bold">252 (傳統)</button>
+              <button onclick="setVolDaysBase(365)" id="btnDays365" class="px-2.5 py-1 rounded bg-gray-800 text-gray-300">365 (加密/全年)</button>
+            </div>
+          </div>
+
+          <!-- Decision Alerts -->
+          <div id="volAlertBox" class="p-3 rounded-lg border text-xs space-y-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Probability Cone Chart -->
+        <div class="lg:col-span-8 glass-card p-4 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">📈 波幅錐形圖 (Probability Cone: 68% / 80% / 90%)</h3>
+              <p class="text-[11px] text-gray-400">基於對數常態分佈與引伸波幅推算各時間維度上下限</p>
+            </div>
+            <div id="intradayPosBadge" class="text-xs font-mono px-2.5 py-1 rounded bg-gray-800 text-gray-200">
+              日內區間百分位: --%
+            </div>
+          </div>
+          <div class="flex-1 min-h-[260px]">
+            <canvas id="probConeChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7-Timeframe Table -->
+      <div class="glass-card overflow-hidden">
+        <div class="p-3 border-b border-gray-800 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">⏱️ 7 大時間維度預期波幅表</h3>
+          <span class="text-[11px] text-gray-400">68% (1σ 震盪常態) | 80% (1.28σ) | 90% (1.645σ 單邊趨勢)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse text-xs font-mono">
+            <thead>
+              <tr class="bg-[#0B0F19] text-gray-400 border-b border-gray-800">
+                <th class="py-2.5 px-3 text-left font-sans">時間維度</th>
+                <th class="py-2.5 px-2 text-emerald-400">68% 下限</th>
+                <th class="py-2.5 px-2 text-gray-300">中位數</th>
+                <th class="py-2.5 px-2 text-emerald-400">68% 上限</th>
+                <th class="py-2.5 px-2 text-amber-400">80% 下限</th>
+                <th class="py-2.5 px-2 text-amber-400">80% 上限</th>
+                <th class="py-2.5 px-2 text-red-400">90% 下限</th>
+                <th class="py-2.5 px-2 text-red-400">90% 上限</th>
+              </tr>
+            </thead>
+            <tbody id="volTableBody" class="divide-y divide-gray-800/70">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 3: STRATEGY BUILDER & APP 2 BRIDGE (MOD 4) ==================== -->
+    <section id="sec-strategy" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Strategy Form -->
+        <div class="lg:col-span-7 glass-card p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
+            <h2 class="text-sm font-bold text-amber-400">⚡ 交易策略專家與 2% 倉位精算</h2>
+            <span id="directionBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400">好倉 (LONG)</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label class="text-gray-400 block mb-1">標的代號</label>
+              <select id="stratAssetSelect" onchange="onStratAssetChange()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-2 text-white font-mono">
+                <!-- Populated by JS -->
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">交易工具 (優先期權/期貨)</label>
+              <select id="stratInstrument" onchange="onInstrumentChange()" class="w-full bg-[#0B0F19] border border-amber-500/40 rounded-lg px-2.5 py-2 text-amber-300">
+                <option value="期權 (Options)">⭐ 期權 (Options)</option>
+                <option value="期貨 (Futures)">⭐ 期貨 (Futures)</option>
+                <option value="正股 (Stocks/ETF)">正股 (Stocks/ETF)</option>
+                <option value="牛證">牛證 (Bull CBBC)</option>
+                <option value="熊證">熊證 (Bear CBBC)</option>
+                <option value="CALL輪">CALL輪 (Call Warrant)</option>
+                <option value="PUT輪">PUT輪 (Put Warrant)</option>
+                <option value="界內證">界內證 (Inline Warrant)</option>
+                <option value="CFD">CFD (差價合約)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">預估勝率 (%)</label>
+              <input id="stratWinRate" type="number" value="45" min="10" max="95" oninput="recalcStrategy()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-2 text-white font-mono" />
+            </div>
+          </div>
+
+          <!-- Options Expanded Fields -->
+          <div id="optionsFieldsPanel" class="p-3 rounded-lg bg-amber-500/5 border border-amber-500/25 grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div>
+              <label class="text-amber-300/80 block mb-1">價性</label>
+              <select id="optMoneyness" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1.5 text-white">
+                <option>ATM (平價)</option>
+                <option>OTM (價外)</option>
+                <option>ITM (價內)</option>
+                <option>DITM (深度價內)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-amber-300/80 block mb-1">買賣方向</label>
+              <select id="optSide" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1.5 text-white">
+                <option>Long (買方)</option>
+                <option>Short (賣方)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-amber-300/80 block mb-1">期權類型</label>
+              <select id="optType" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1.5 text-white">
+                <option>Call (認購)</option>
+                <option>Put (認沽)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-amber-300/80 block mb-1">到期月份</label>
+              <input id="optExpiry" type="month" value="2027-01" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1.5 text-white font-mono" />
+            </div>
+            <div>
+              <label class="text-amber-300/80 block mb-1">行使價</label>
+              <input id="optStrike" type="number" step="any" placeholder="Strike" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2 py-1.5 text-white font-mono" />
+            </div>
+          </div>
+
+          <!-- 17 Strategies & 6 Entry Methods -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="text-gray-400 block mb-1">17 種標準交易策略</label>
+              <select id="stratType" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-2 text-white">
+                <option>支持位買入</option>
+                <option>阻力位賣出</option>
+                <option>上升趨勢線買入(上一個趨勢線接觸點止損)</option>
+                <option>上升趨勢線買入(接觸點減X個ATR止損)</option>
+                <option>下跌趨勢線沽出(上一個趨勢線接觸點止損)</option>
+                <option>下跌趨勢線沽出(接觸點加X個ATR止損)</option>
+                <option>右側向上突破交易(Flat base formation)(短線移動平均線止損)</option>
+                <option>右側向上突破交易(VCP)(短線移動平均線止損)</option>
+                <option>右側向下突破派貨區沽出</option>
+                <option>右側裂口向下突破重要支持位沽出</option>
+                <option>右側向下突破重要支持位沽出(頭肩頂穿頸線)</option>
+                <option>歷史估值低位左側分段儲貨</option>
+                <option>低位收集期左側分段儲貨</option>
+                <option>Bear Trap 回升至支持位買入(Trap底止損)</option>
+                <option>Bull Trap 跌穿前頂沽出(最近高位止損)</option>
+                <option>橫行區間底部買入(底部減X個ATR止損)</option>
+                <option>橫行區間頂部買入(頂部加X個ATR止損)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">6 種標準落盤手法</label>
+              <select id="stratEntryMethod" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-2 text-white">
+                <option>待第一枝陽燭確認支持位</option>
+                <option>待第一枝陽燭確認阻力位</option>
+                <option>現價直接買入</option>
+                <option>向上突破阻力後回調至前阻力買入</option>
+                <option>向下突破支持後回調至前支持買入</option>
+                <option>分段儲貨</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Prices -->
+          <div class="grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <label class="text-gray-400 block mb-1">入場價 (Entry)</label>
+              <input id="stratEntry" type="number" step="any" oninput="recalcStrategy()" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-2.5 py-2 text-white font-mono" />
+            </div>
+            <div>
+              <label class="text-red-400 block mb-1">止蝕價 (Stop Loss)</label>
+              <input id="stratStop" type="number" step="any" oninput="recalcStrategy()" class="w-full bg-[#0B0F19] border border-red-500/40 rounded-lg px-2.5 py-2 text-red-300 font-mono" />
+            </div>
+            <div>
+              <label class="text-emerald-400 block mb-1">目標價 (Target)</label>
+              <input id="stratTarget" type="number" step="any" oninput="recalcStrategy()" class="w-full bg-[#0B0F19] border border-emerald-500/40 rounded-lg px-2.5 py-2 text-emerald-300 font-mono" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Calculation Results & App 2 Export -->
+        <div class="lg:col-span-5 glass-card p-4 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-white border-b border-gray-800 pb-2">🧮 2% 倉位精算與時間窗評估</h3>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-[#0B0F19] p-3 rounded-lg border border-gray-800">
+                <div class="text-[11px] text-gray-400">初始值博率 (R:R)</div>
+                <div id="resRR" class="text-xl font-bold font-mono text-emerald-400">1 : 3.00</div>
+                <div id="resRRBadge" class="text-[10px] text-emerald-400 mt-0.5">✅ 達標 (波段 ≥ 1:3)</div>
+              </div>
+              <div class="bg-[#0B0F19] p-3 rounded-lg border border-gray-800">
+                <div class="text-[11px] text-gray-400">單筆期望值 (EV)</div>
+                <div id="resEV" class="text-xl font-bold font-mono text-amber-400">+0.80 R</div>
+                <div id="resEVHkd" class="text-[10px] text-gray-400 mt-0.5">預期 +HK$16,000</div>
+              </div>
+            </div>
+
+            <div class="bg-[#0B0F19] p-3 rounded-lg border border-gray-800 space-y-1.5 text-xs font-mono">
+              <div class="flex justify-between"><span class="text-gray-400 font-sans">2% 風險上限 (HKD):</span><span id="resMaxRiskHkd" class="text-red-400 font-bold">HK$20,000</span></div>
+              <div class="flex justify-between"><span class="text-gray-400 font-sans">建議最大股數 / 合約數:</span><span id="resQty" class="text-white font-bold">--</span></div>
+              <div class="flex justify-between"><span class="text-gray-400 font-sans">折合合約總值 (HKD):</span><span id="resNotionalHkd" class="text-amber-400">--</span></div>
+              <div class="flex justify-between"><span class="text-gray-400 font-sans">到達目標價所需時間窗:</span><span id="resTimeWindow" class="text-emerald-400">--</span></div>
+            </div>
+
+            <div id="stratVolWarning" class="hidden p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+              <!-- Populated when 1-day vol > stop distance -->
+            </div>
+          </div>
+
+          <!-- App 2 Bridge Buttons -->
+          <div class="space-y-2 pt-2 border-t border-gray-800">
+            <button onclick="exportForApp2(true)" class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-amber-500 to-emerald-500 hover:opacity-95 text-obsidian font-bold text-xs sm:text-sm transition shadow-lg">
+              📋 生成 App 2 教練審查包 (複製 JSON)
+            </button>
+            <button onclick="exportForApp2(false)" class="w-full py-2 px-4 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs transition border border-gray-700">
+              ⬇️ 下載 JSON 檔案供 App 2 匯入
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 4: OPTIONS & RISK TOOLBOX (MOD 5) ==================== -->
+    <section id="sec-toolbox" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- 1. DITM Long Call Fair Value Calculator -->
+      <div class="glass-card p-4 space-y-3">
+        <h3 class="text-sm font-bold text-amber-400 border-b border-gray-800 pb-2">🧮 DITM Long Call 合理價計算器</h3>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label class="text-gray-400 block mb-1">正股現價</label>
+            <input id="ditmSpot" type="number" value="400" oninput="calcDitm()" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2.5 py-1.5 font-mono text-white" />
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">行使價 (Strike)</label>
+            <input id="ditmStrike" type="number" value="320" oninput="calcDitm()" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2.5 py-1.5 font-mono text-white" />
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">期權金 (Premium)</label>
+            <input id="ditmPrem" type="number" value="88" oninput="calcDitm()" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2.5 py-1.5 font-mono text-amber-400" />
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">期內預計派息</label>
+            <input id="ditmDiv" type="number" value="4.5" oninput="calcDitm()" class="w-full bg-[#0B0F19] border border-gray-700 rounded px-2.5 py-1.5 font-mono text-emerald-400" />
+          </div>
+        </div>
+        <div class="bg-[#0B0F19] p-3 rounded-lg border border-gray-800 space-y-1.5 text-xs font-mono">
+          <div class="flex justify-between"><span class="text-gray-400 font-sans">內在值 (Intrinsic):</span><span id="ditmIntrinsic" class="text-white">80.00</span></div>
+          <div class="flex justify-between"><span class="text-gray-400 font-sans">時間值 (Time Value):</span><span id="ditmTimeVal" class="text-amber-400">8.00</span></div>
+          <div class="flex justify-between"><span class="text-gray-400 font-sans">派息調整後淨成本:</span><span id="ditmAdjCost" class="text-white">12.50</span></div>
+          <div class="flex justify-between pt-1 border-t border-gray-800"><span class="text-gray-400 font-sans">派息調整溢價率:</span><span id="ditmPremPct" class="text-emerald-400 font-bold">3.13%</span></div>
+        </div>
+      </div>
+
+      <!-- 2. Loss x% Needs Gain y% Recovery Table -->
+      <div class="glass-card p-4 space-y-3">
+        <h3 class="text-sm font-bold text-red-400 border-b border-gray-800 pb-2">⚠️ 損失 x% 需追回 y% 警醒表</h3>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-gray-400">互動模擬虧損幅度:</span>
+            <span id="lossSliderLabel" class="font-mono text-red-400 font-bold">-20% ➔ 需賺 +25.0% 回本</span>
+          </div>
+          <input id="lossSlider" type="range" min="2" max="90" value="20" oninput="updateLossRecovery()" class="w-full accent-red-500 cursor-pointer" />
+        </div>
+        <div class="overflow-y-auto max-h-52">
+          <table class="w-full text-xs font-mono text-right">
+            <thead class="text-gray-400 border-b border-gray-800">
+              <tr><th class="py-1 text-left">虧損 (-x%)</th><th class="py-1">剩餘本金</th><th class="py-1 text-red-400">回本所需 (+y%)</th></tr>
+            </thead>
+            <tbody id="lossRecoveryTable" class="divide-y divide-gray-800/60">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3. HKEX Options/Futures Month Code Reference -->
+      <div class="glass-card p-4 space-y-3">
+        <h3 class="text-sm font-bold text-emerald-400 border-b border-gray-800 pb-2">🇭🇰 HKEX 期權 / 期指月份代號速查表</h3>
+        <div class="overflow-y-auto max-h-64">
+          <table class="w-full text-xs font-mono text-center">
+            <thead class="text-gray-400 border-b border-gray-800">
+              <tr><th class="py-1.5">月份</th><th class="py-1.5 text-emerald-400">認購 Call</th><th class="py-1.5 text-red-400">認沽 Put</th><th class="py-1.5 text-amber-400">期指 Futures</th></tr>
+            </thead>
+            <tbody id="hkexMonthTable" class="divide-y divide-gray-800/60">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== USER DETAILS / API / LOCAL BACKUP MODAL ==================== -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 class="text-base font-bold text-white">⚙️ 個人資料儲存與數據備份 (100% Local-First)</h3>
+        <button onclick="toggleModal('syncModal')" class="text-gray-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="space-y-4 text-sm">
+        <!-- User Details Section -->
+        <div class="space-y-2.5 pb-3 border-b border-gray-800">
+          <div class="text-amber-400 font-bold text-sm">👤 個人設定 (只儲存於本機瀏覽器)</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs text-gray-400 block mb-1">用戶稱呼 / 帳戶標籤</label>
+              <input id="userNameInput" type="text" placeholder="例如: Keith / 主帳戶" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400 block mb-1">常用券商</label>
+              <input id="userBrokerInput" type="text" placeholder="例如: IBKR / Futu" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400 block mb-1">單筆最大止蝕 (%)</label>
+              <input id="userRiskPctInput" type="number" step="0.5" min="0.5" max="10" value="2" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono text-white" />
+            </div>
+            <div>
+              <label class="text-xs text-gray-400 block mb-1">長線倉位比例 (%)</label>
+              <input id="userLongPctInput" type="number" step="5" min="10" max="100" value="90" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">個人交易紀律備忘</label>
+            <input id="userNoteInput" type="text" placeholder="例如: 每月投機利潤撥入長線收息倉位" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+        </div>
+
+        <!-- API Section -->
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">本地 FastAPI / yfinance 端點 URL (選用，外出使用可留空或保持預設)</label>
+          <input id="apiBaseUrlInput" type="text" value="http://127.0.0.1:8000" class="w-full bg-[#0B0F19] border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono text-white" />
+          <p class="text-xs text-gray-500 mt-1">外出使用 GitHub Pages 時，系統會自動透過免費公開 API + 本機緩存運作。</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="saveApiSettings()" class="py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">💾 儲存個人資料與設定</button>
+          <button onclick="exportLocalBackup()" class="py-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-amber-400 border border-gray-700 text-sm">⬇️ 匯出本地 JSON 備份</button>
+        </div>
+        <div class="pt-2 border-t border-gray-800">
+          <label class="text-xs text-gray-400 block mb-1">匯入本地 JSON 備份 (跨裝置還原個人資料與倉位)</label>
+          <input type="file" accept=".json" onchange="importLocalBackup(event)" class="w-full text-xs text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gray-800 file:text-amber-400 hover:file:bg-gray-700" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-gray-900 border border-emerald-500/50 text-emerald-300 px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium"></div>
+
+  <!-- ==================== JAVASCRIPT CORE ENGINE ==================== -->
+  <script>
+    // ==================== SHARED LOCALSTORAGE KEYS (APP 1 & APP 3 SYNC) ====================
+    const STORAGE_KEYS = {
+      MARKET_CACHE: 'wcc_market_cache',
+      PORTFOLIO_CONFIG: 'wcc_portfolio_config',
+      USER_PROFILE: 'wcc_user_profile',
+      API_URL: 'wcc_api_base_url'
+    };
+
+    // ==================== DEFAULT MULTI-ASSET UNIVERSE ====================
+    const DEFAULT_ASSETS = [
+      // US Stocks & ETFs
+      { symbol: 'NVDA', name: 'NVIDIA Corp', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 138.60, changePct: 2.15, prevHigh: 140.20, prevLow: 134.80, high52: 152.89, low52: 47.32, iv: 52.4, mult: 100 },
+      { symbol: 'AAPL', name: 'Apple Inc', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 242.84, changePct: 0.65, prevHigh: 244.10, prevLow: 240.50, high52: 246.00, low52: 164.08, iv: 22.8, mult: 100 },
+      { symbol: 'TSLA', name: 'Tesla Inc', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 389.22, changePct: 3.40, prevHigh: 392.00, prevLow: 374.50, high52: 400.00, low52: 138.80, iv: 64.5, mult: 100 },
+      { symbol: 'META', name: 'Meta Platforms', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 623.77, changePct: 1.12, prevHigh: 628.00, prevLow: 615.20, high52: 632.00, low52: 344.78, iv: 34.2, mult: 100 },
+      { symbol: 'MSFT', name: 'Microsoft Corp', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (極高流動性)', price: 443.57, changePct: 0.42, prevHigh: 446.10, prevLow: 440.80, high52: 468.35, low52: 366.50, iv: 23.5, mult: 100 },
+      { symbol: 'SPY', name: 'SPDR S&P 500 ETF', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (0DTE/極高)', price: 607.81, changePct: 0.25, prevHigh: 608.90, prevLow: 605.40, high52: 609.00, low52: 466.43, iv: 13.8, mult: 100 },
+      { symbol: 'QQQ', name: 'Invesco QQQ Trust', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (0DTE/極高)', price: 526.48, changePct: 0.88, prevHigh: 528.20, prevLow: 521.10, high52: 529.00, low52: 395.20, iv: 18.4, mult: 100 },
+      { symbol: 'TLT', name: '20+ Yr Treasury ETF', cat: 'US', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 93.45, changePct: -0.35, prevHigh: 94.20, prevLow: 92.80, high52: 101.64, low52: 87.90, iv: 16.2, mult: 100 },
+      { symbol: 'SGOV', name: '0-3 Month Treasury ETF', cat: 'US', currency: 'USD', hasDerivative: false, derivTag: '僅現貨 (收息現金池)', price: 100.42, changePct: 0.02, prevHigh: 100.44, prevLow: 100.39, high52: 100.75, low52: 100.05, iv: 1.5, mult: 1 },
+
+      // HKEX Options & Futures
+      { symbol: '0700.HK', name: '騰訊控股 Tencent', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TCH (100股/張 • ATM活躍)', price: 412.60, changePct: 1.45, prevHigh: 416.00, prevLow: 405.20, high52: 482.00, low52: 260.20, iv: 31.5, mult: 100 },
+      { symbol: '0388.HK', name: '香港交易所 HKEX', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: HEX (100股/張 • ATM活躍)', price: 304.20, changePct: 0.92, prevHigh: 308.00, prevLow: 299.40, high52: 397.80, low52: 212.20, iv: 33.8, mult: 100 },
+      { symbol: '0823.HK', name: '領展房產基金 Link REIT', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: LNK (100股/張 • ITM/ATM)', price: 34.15, changePct: -0.44, prevHigh: 34.60, prevLow: 33.85, high52: 43.80, low52: 29.55, iv: 24.0, mult: 100 },
+      { symbol: '2800.HK', name: '盈富基金 Tracker Fund', cat: 'HK', currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TRF (5000股/張 • 期指聯動)', price: 20.12, changePct: 0.80, prevHigh: 20.28, prevLow: 19.86, high52: 23.40, low52: 15.02, iv: 22.4, mult: 5000 },
+      { symbol: '3466.HK', name: '恒生高股息30 ETF', cat: 'HK', currency: 'HKD', hasDerivative: false, derivTag: '僅現貨 (長線收息)', price: 15.80, changePct: 0.30, prevHigh: 15.90, prevLow: 15.65, high52: 17.20, low52: 13.10, iv: 18.0, mult: 100 },
+
+      // Precious Metals
+      { symbol: 'GC=F', name: '黃金期貨 / XAU/USD', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '期指/期權 (GLD IV 聯動)', price: 2658.40, changePct: 0.55, prevHigh: 2672.00, prevLow: 2635.00, high52: 2801.80, low52: 1984.00, iv: 15.6, mult: 100 },
+      { symbol: 'GLD', name: 'SPDR Gold Shares', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 244.20, changePct: 0.52, prevHigh: 245.50, prevLow: 242.10, high52: 257.70, low52: 183.50, iv: 15.6, mult: 100 },
+      { symbol: 'SI=F', name: '白銀期貨 / XAG/USD', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '期指/期權 (SLV IV 聯動)', price: 31.12, changePct: 1.18, prevHigh: 31.65, prevLow: 30.40, high52: 35.07, low52: 21.92, iv: 29.8, mult: 5000 },
+      { symbol: 'SLV', name: 'iShares Silver Trust', cat: 'METALS', currency: 'USD', hasDerivative: true, derivTag: '美股期權 (高流動性)', price: 28.45, changePct: 1.15, prevHigh: 28.90, prevLow: 27.85, high52: 31.80, low52: 20.15, iv: 29.8, mult: 100 },
+
+      // FX
+      { symbol: 'DX-Y.NYB', name: '美元指數 DXY', cat: 'FX', currency: 'USD', hasDerivative: true, derivTag: '期指 (ICE DXY)', price: 106.05, changePct: 0.18, prevHigh: 106.40, prevLow: 105.60, high52: 108.07, low52: 100.16, iv: 7.4, mult: 1000 },
+      { symbol: 'USDHKD=X', name: '美元/港元 USD/HKD', cat: 'FX', currency: 'HKD', hasDerivative: true, derivTag: '外匯期貨 / 現貨', price: 7.7785, changePct: 0.01, prevHigh: 7.7820, prevLow: 7.7740, high52: 7.8350, low52: 7.7620, iv: 1.2, mult: 100000 },
+      { symbol: 'AUDHKD=X', name: '澳元/港元 AUD/HKD', cat: 'FX', currency: 'HKD', hasDerivative: true, derivTag: '外匯現貨 / CFD', price: 4.9850, changePct: -0.32, prevHigh: 5.0120, prevLow: 4.9680, high52: 5.3900, low52: 4.9200, iv: 9.8, mult: 100000 },
+      { symbol: 'USDJPY=X', name: '美元/日圓 USD/JPY', cat: 'FX', currency: 'JPY', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 150.15, changePct: 0.28, prevHigh: 150.85, prevLow: 149.20, high52: 161.95, low52: 139.58, iv: 10.6, mult: 100000 },
+      { symbol: 'EURUSD=X', name: '歐元/美元 EUR/USD', cat: 'FX', currency: 'USD', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 1.0568, changePct: -0.15, prevHigh: 1.0610, prevLow: 1.0535, high52: 1.1214, low52: 1.0332, iv: 7.8, mult: 100000 },
+      { symbol: 'GBPUSD=X', name: '英鎊/美元 GBP/USD', cat: 'FX', currency: 'USD', hasDerivative: true, derivTag: '外匯期貨 / 期權', price: 1.2742, changePct: -0.08, prevHigh: 1.2790, prevLow: 1.2705, high52: 1.3434, low52: 1.2299, iv: 8.2, mult: 100000 },
+
+      // Crypto (365-day base)
+      { symbol: 'BTC-USD', name: '比特幣 Bitcoin (IBIT)', cat: 'CRYPTO', currency: 'USD', hasDerivative: true, derivTag: '美股IBIT期權 / 加密期權 (365日)', price: 99850.00, changePct: 2.85, prevHigh: 101500.00, prevLow: 96400.00, high52: 103900.00, low52: 38500.00, iv: 62.0, mult: 1 },
+      { symbol: 'ETH-USD', name: '以太坊 Ethereum (ETHA)', cat: 'CRYPTO', currency: 'USD', hasDerivative: true, derivTag: '美股ETHA期權 / 加密期權 (365日)', price: 3985.00, changePct: 3.60, prevHigh: 4050.00, prevLow: 3810.00, high52: 4093.00, low52: 2111.00, iv: 74.5, mult: 1 }
+    ];
+
+    const SECTOR_BREADTH_DATA = [
+      { name: '科技 Tech', pct: 76 },
+      { name: '非必需消費 Cons Disc', pct: 72 },
+      { name: '金融 Financials', pct: 69 },
+      { name: '通訊服務 Comm', pct: 66 },
+      { name: '工業 Industrials', pct: 61 },
+      { name: '公用事業 Utilities', pct: 54 },
+      { name: '必需消費 Staples', pct: 48 },
+      { name: '房地產 Real Estate', pct: 45 },
+      { name: '能源 Energy', pct: 41 },
+      { name: '醫療保健 Health', pct: 37 },
+      { name: '原材料 Materials', pct: 33 }
+    ];
+
+    // ==================== APP STATE ====================
+    let assets = [];
+    let fxRates = { USDHKD: 7.7785, AUDHKD: 4.9850, JPYHKD: 0.0518, EURUSD: 1.0568, GBPUSD: 1.2742, DXY: 106.05 };
+    let portfolioConfig = { totalCapital: 1000000, longTermPct: 0.9, shortTermPct: 0.1, maxRiskPct: 0.02 };
+    let userProfile = { name: '', broker: '', note: '' };
+    let currentCat = 'ALL';
+    let quickFilters = { optionsOnly: false, breakout: false, accumulate: false, highIV: false };
+    let volDaysBase = 252;
+    let pollTimer = null;
+    let allocChart = null, breadthChart = null, coneChart = null;
+
+    // ==================== INITIALIZATION ====================
+    function init() {
+      loadFromLocalStorage();
+      renderPortfolioSummary();
+      initCharts();
+      populateAssetSelects();
+      renderAssetTable();
+      renderFxStrip();
+      updateGoldSilverRatio();
+      calcFxLots();
+      onVolAssetChange();
+      onStratAssetChange();
+      calcDitm();
+      renderLossRecoveryTable();
+      renderHkexMonthTable();
+      startPolling();
+      refreshMarketData(false);
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const savedPort = localStorage.getItem(STORAGE_KEYS.PORTFOLIO_CONFIG);
+        if (savedPort) {
+          const parsed = JSON.parse(savedPort);
+          portfolioConfig = { ...portfolioConfig, ...parsed };
+        }
+        document.getElementById('totalCapitalInput').value = portfolioConfig.totalCapital;
+        document.getElementById('userRiskPctInput').value = (portfolioConfig.maxRiskPct * 100).toFixed(1);
+        document.getElementById('userLongPctInput').value = Math.round(portfolioConfig.longTermPct * 100);
+
+        const savedProfile = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
+        if (savedProfile) {
+          userProfile = { ...userProfile, ...JSON.parse(savedProfile) };
+          document.getElementById('userNameInput').value = userProfile.name || '';
+          document.getElementById('userBrokerInput').value = userProfile.broker || '';
+          document.getElementById('userNoteInput').value = userProfile.note || '';
+          updateUserProfileBadge();
+        }
+
+        const savedCache = localStorage.getItem(STORAGE_KEYS.MARKET_CACHE);
+        if (savedCache) {
+          const cache = JSON.parse(savedCache);
+          assets = mergeAssetData(DEFAULT_ASSETS, cache.assets || []);
+          if (cache.fxRates) fxRates = { ...fxRates, ...cache.fxRates };
+          if (cache.updatedAt) {
+            document.getElementById('lastUpdatedTime').textContent = cache.updatedAt;
+          }
+        } else {
+          assets = JSON.parse(JSON.stringify(DEFAULT_ASSETS));
+        }
+
+        const savedApi = localStorage.getItem(STORAGE_KEYS.API_URL);
+        if (savedApi) document.getElementById('apiBaseUrlInput').value = savedApi;
+      } catch (e) {
+        assets = JSON.parse(JSON.stringify(DEFAULT_ASSETS));
+      }
+    }
+
+    function mergeAssetData(defaults, cachedList) {
+      const map = new Map(cachedList.map(a => [a.symbol, a]));
+      return defaults.map(d => map.has(d.symbol) ? { ...d, ...map.get(d.symbol) } : { ...d });
+    }
+
+    function saveMarketCache(statusMode) {
+      const nowStr = new Date().toLocaleTimeString('zh-HK', { hour12: false, timeZone: 'Asia/Hong_Kong' }) + ' HKT';
+      localStorage.setItem(STORAGE_KEYS.MARKET_CACHE, JSON.stringify({
+        assets,
+        fxRates,
+        updatedAt: nowStr,
+        status: statusMode
+      }));
+      document.getElementById('lastUpdatedTime').textContent = nowStr;
+    }
+
+    // ==================== MODULE 0: LIVE DATA & FX ENGINE ====================
+    function setStatusIndicator(mode) {
+      const badge = document.getElementById('statusBadge');
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-medium ';
+      if (mode === 'LIVE') {
+        badge.className += 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 pulse-dot';
+        text.textContent = 'Live';
+      } else if (mode === 'CACHED') {
+        badge.className += 'bg-amber-500/10 border-amber-500/30 text-amber-400';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'Cached';
+      } else {
+        badge.className += 'bg-red-500/10 border-red-500/30 text-red-400';
+        dot.className = 'w-2 h-2 rounded-full bg-red-400';
+        text.textContent = 'Offline';
+      }
+    }
+
+    async function refreshMarketData(manual = false) {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+
+      if (!navigator.onLine) {
+        setStatusIndicator('OFFLINE');
+        if (manual) showToast('目前處於離線狀態，已載入 localStorage 緩存報價');
+        icon.classList.remove('animate-spin');
+        return;
+      }
+
+      const apiBase = (localStorage.getItem(STORAGE_KEYS.API_URL) || 'http://127.0.0.1:8000').replace(/\/$/, '');
+      const symbols = assets.map(a => a.symbol).join(',');
+      let gotLive = false;
+
+      // 1. Try Local FastAPI / yfinance backend first
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3000);
+        const res = await fetch(`${apiBase}/api/quotes?symbols=${encodeURIComponent(symbols)}`, { signal: ctrl.signal });
+        clearTimeout(t);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.quotes) {
+            assets.forEach(a => {
+              const q = data.quotes[a.symbol];
+              if (q && q.price) {
+                a.price = q.price;
+                if (q.changePct !== undefined) a.changePct = q.changePct;
+                if (q.prevHigh) a.prevHigh = q.prevHigh;
+                if (q.prevLow) a.prevLow = q.prevLow;
+                if (q.high52) a.high52 = q.high52;
+                if (q.low52) a.low52 = q.low52;
+              }
+            });
+            gotLive = true;
+          }
+        }
+      } catch (e) {
+        // Fallback to free public APIs for Crypto & FX
+      }
+
+      // 2. Fallback free public APIs (Binance for BTC/ETH + ExchangeRate for FX)
+      if (!gotLive) {
+        try {
+          const [btcRes, ethRes, fxRes] = await Promise.allSettled([
+            fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT'),
+            fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=ETHUSDT'),
+            fetch('https://open.er-api.com/v6/latest/USD')
+          ]);
+          if (btcRes.status === 'fulfilled' && btcRes.value.ok) {
+            const d = await btcRes.value.json();
+            const btc = assets.find(a => a.symbol === 'BTC-USD');
+            if (btc) {
+              btc.price = parseFloat(d.lastPrice);
+              btc.changePct = parseFloat(d.priceChangePercent);
+              btc.prevHigh = parseFloat(d.highPrice);
+              btc.prevLow = parseFloat(d.lowPrice);
+              gotLive = true;
+            }
+          }
+          if (ethRes.status === 'fulfilled' && ethRes.value.ok) {
+            const d = await ethRes.value.json();
+            const eth = assets.find(a => a.symbol === 'ETH-USD');
+            if (eth) {
+              eth.price = parseFloat(d.lastPrice);
+              eth.changePct = parseFloat(d.priceChangePercent);
+              eth.prevHigh = parseFloat(d.highPrice);
+              eth.prevLow = parseFloat(d.lowPrice);
+            }
+          }
+          if (fxRes.status === 'fulfilled' && fxRes.value.ok) {
+            const fx = await fxRes.value.json();
+            if (fx.rates) {
+              fxRates.USDHKD = fx.rates.HKD || fxRates.USDHKD;
+              fxRates.AUDHKD = (fx.rates.HKD / fx.rates.AUD) || fxRates.AUDHKD;
+              fxRates.JPYHKD = (fx.rates.HKD / fx.rates.JPY) || fxRates.JPYHKD;
+              fxRates.EURUSD = (1 / fx.rates.EUR) || fxRates.EURUSD;
+              fxRates.GBPUSD = (1 / fx.rates.GBP) || fxRates.GBPUSD;
+              const usdhkd = assets.find(a => a.symbol === 'USDHKD=X');
+              if (usdhkd) usdhkd.price = fxRates.USDHKD;
+              const audhkd = assets.find(a => a.symbol === 'AUDHKD=X');
+              if (audhkd) audhkd.price = fxRates.AUDHKD;
+              const eurusd = assets.find(a => a.symbol === 'EURUSD=X');
+              if (eurusd) eurusd.price = fxRates.EURUSD;
+              gotLive = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      setStatusIndicator(gotLive ? 'LIVE' : 'CACHED');
+      saveMarketCache(gotLive ? 'LIVE' : 'CACHED');
+      renderAssetTable();
+      renderFxStrip();
+      updateGoldSilverRatio();
+      calcFxLots();
+      if (manual) showToast(gotLive ? '已同步最新即時報價與外匯匯率' : '已使用本地緩存報價 (未連接本地 FastAPI)');
+      icon.classList.remove('animate-spin');
+    }
+
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      const enabled = document.getElementById('autoPollToggle').checked;
+      const ms = Number(document.getElementById('pollIntervalSelect').value);
+      if (enabled) {
+        pollTimer = setInterval(() => refreshMarketData(false), ms);
+      }
+    }
+    document.getElementById('autoPollToggle').addEventListener('change', startPolling);
+    document.getElementById('pollIntervalSelect').addEventListener('change', startPolling);
+
+    function renderFxStrip() {
+      const items = [
+        { k: 'USD/HKD', v: fxRates.USDHKD.toFixed(4) },
+        { k: 'AUD/HKD', v: fxRates.AUDHKD.toFixed(4) },
+        { k: 'JPY/HKD (百)', v: (fxRates.JPYHKD * 100).toFixed(3) },
+        { k: 'EUR/USD', v: fxRates.EURUSD.toFixed(4) },
+        { k: 'DXY', v: fxRates.DXY.toFixed(2) },
+        { k: 'BTC', v: '$' + Math.round(assets.find(a => a.symbol === 'BTC-USD')?.price || 0).toLocaleString() },
+        { k: 'XAU', v: '$' + (assets.find(a => a.symbol === 'GC=F')?.price || 0).toFixed(1) }
+      ];
+      document.getElementById('fxStrip').innerHTML = items.map(i =>
+        `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-900 border border-gray-800"><span class="text-gray-400">${i.k}</span><span class="text-white font-semibold">${i.v}</span></span>`
+      ).join('');
+    }
+
+    // ==================== MODULE 1: PORTFOLIO & SCREENER ====================
+    function updatePortfolioConfig() {
+      const cap = Math.max(10000, Number(document.getElementById('totalCapitalInput').value) || 1000000);
+      portfolioConfig.totalCapital = cap;
+      localStorage.setItem(STORAGE_KEYS.PORTFOLIO_CONFIG, JSON.stringify(portfolioConfig));
+      renderPortfolioSummary();
+      calcFxLots();
+      recalcStrategy();
+    }
+
+    function renderPortfolioSummary() {
+      const cap = portfolioConfig.totalCapital;
+      const longAmt = cap * portfolioConfig.longTermPct;
+      const shortAmt = cap * portfolioConfig.shortTermPct;
+      const riskAmt = cap * portfolioConfig.maxRiskPct;
+      document.getElementById('longTermAllocDisplay').textContent = 'HK$' + Math.round(longAmt).toLocaleString();
+      document.getElementById('shortTermAllocDisplay').textContent = 'HK$' + Math.round(shortAmt).toLocaleString();
+      document.getElementById('maxRiskDisplay').textContent = 'HK$' + Math.round(riskAmt).toLocaleString();
+      document.getElementById('resMaxRiskHkd').textContent = 'HK$' + Math.round(riskAmt).toLocaleString();
+      document.getElementById('chartLongText').textContent = Math.round(portfolioConfig.longTermPct * 100) + '%';
+      document.getElementById('chartShortText').textContent = Math.round(portfolioConfig.shortTermPct * 100) + '%';
+      if (allocChart) {
+        allocChart.data.datasets[0].data = [Math.round(portfolioConfig.longTermPct * 100), Math.round(portfolioConfig.shortTermPct * 100)];
+        allocChart.update();
+      }
+    }
+
+    function setAssetFilter(cat) {
+      currentCat = cat;
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = 'cat-btn px-3 py-1.5 rounded-md bg-amber-500 text-obsidian font-bold';
+        } else {
+          btn.className = 'cat-btn px-3 py-1.5 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700';
+        }
+      });
+      renderAssetTable();
+    }
+
+    function toggleQuickFilter(key) {
+      quickFilters[key] = !quickFilters[key];
+      const btn = document.getElementById('qf-' + key);
+      if (quickFilters[key]) {
+        btn.className = 'qf-btn px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-medium transition';
+      } else {
+        btn.className = 'qf-btn px-2.5 py-1 rounded-full bg-gray-800 border border-gray-700 text-gray-300 hover:border-amber-400 transition';
+      }
+      renderAssetTable();
+    }
+
+    function calc52WeekPct(a) {
+      if (!a.high52 || !a.low52 || a.high52 <= a.low52) return 50;
+      return Math.max(0, Math.min(100, ((a.price - a.low52) / (a.high52 - a.low52)) * 100));
+    }
+
+    function renderAssetTable() {
+      const q = (document.getElementById('assetSearchInput').value || '').trim().toLowerCase();
+      const prio = document.getElementById('optionsPriorityToggle').checked;
+
+      let list = assets.filter(a => {
+        if (currentCat !== 'ALL' && a.cat !== currentCat) return false;
+        if (q && !(a.symbol.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || a.derivTag.toLowerCase().includes(q))) return false;
+        if (quickFilters.optionsOnly && !a.hasDerivative) return false;
+        const pct52 = calc52WeekPct(a);
+        if (quickFilters.breakout && pct52 <= 80) return false;
+        if (quickFilters.accumulate && pct52 >= 25) return false;
+        if (quickFilters.highIV && a.iv <= 40) return false;
+        return true;
+      });
+
+      if (prio) {
+        list.sort((a, b) => (b.hasDerivative ? 1 : 0) - (a.hasDerivative ? 1 : 0));
+      }
+
+      const tbody = document.getElementById('assetTableBody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-gray-500">沒有符合條件的標的</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(a => {
+        const pct52 = calc52WeekPct(a);
+        const barColor = pct52 > 80 ? 'bg-emerald-500' : (pct52 < 25 ? 'bg-blue-500' : 'bg-amber-500');
+        const chgColor = a.changePct >= 0 ? 'text-emerald-400' : 'text-red-400';
+        const chgSign = a.changePct >= 0 ? '+' : '';
+        const derivBadge = a.hasDerivative
+          ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px]">${a.derivTag}</span>`
+          : `<span class="px-2 py-0.5 rounded bg-gray-800 text-gray-400 text-[11px]">${a.derivTag}</span>`;
+        const ivBadge = a.iv > 40 ? 'text-amber-400 font-bold' : 'text-gray-300';
+
+        return `
+          <tr class="hover:bg-cardHover transition">
+            <td class="py-2.5 px-3">
+              <div class="font-mono font-bold text-white">${a.symbol}</div>
+              <div class="text-[11px] text-gray-400">${a.name}</div>
+            </td>
+            <td class="py-2.5 px-2">${derivBadge}</td>
+            <td class="py-2.5 px-2 text-right font-mono font-semibold text-white">${formatPrice(a.price, a.cat)}</td>
+            <td class="py-2.5 px-2 text-right font-mono ${chgColor}">${chgSign}${a.changePct.toFixed(2)}%</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center justify-between text-[10px] font-mono text-gray-400 mb-1">
+                <span>${formatPrice(a.low52, a.cat)}</span>
+                <span class="text-white font-bold">${pct52.toFixed(0)}%</span>
+                <span>${formatPrice(a.high52, a.cat)}</span>
+              </div>
+              <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                <div class="${barColor} h-full rounded-full" style="width:${pct52}%"></div>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-right font-mono ${ivBadge}">${a.iv.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <button onclick="openInVolatility('${a.symbol}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-amber-500 hover:text-obsidian text-amber-400 text-[11px] transition mr-1">波幅</button>
+              <button onclick="openInStrategy('${a.symbol}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-emerald-500 hover:text-obsidian text-emerald-400 text-[11px] transition">策略</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function formatPrice(p, cat) {
+      if (cat === 'FX') return Number(p).toFixed(4);
+      if (p >= 1000) return Number(p).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return Number(p).toFixed(2);
+    }
+
+    // ==================== MODULE 2: PRECIOUS METALS & FX ====================
+    function updateGoldSilverRatio() {
+      const gold = assets.find(a => a.symbol === 'GC=F');
+      const silver = assets.find(a => a.symbol === 'SI=F');
+      if (!gold || !silver) return;
+      const ratio = gold.price / silver.price;
+      document.getElementById('gsrValue').textContent = ratio.toFixed(2);
+      const badge = document.getElementById('gsrBadge');
+      if (ratio > 85) {
+        badge.textContent = '歷史高位 (白銀相對偏平)';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono';
+      } else if (ratio < 65) {
+        badge.textContent = '歷史偏低 (黃金相對強勢)';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-mono';
+      } else {
+        badge.textContent = '歷史中位區間';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded bg-gray-800 text-gray-300 font-mono';
+      }
+      const goldDaily = gold.price * (gold.iv / 100) / Math.sqrt(252);
+      const silverDaily = silver.price * (silver.iv / 100) / Math.sqrt(252);
+      document.getElementById('goldDailyRange').textContent = `±$${goldDaily.toFixed(1)}`;
+      document.getElementById('silverDailyRange').textContent = `±$${silverDaily.toFixed(2)}`;
+    }
+
+    function calcFxLots() {
+      const pair = document.getElementById('fxPairSelect').value;
+      const stopPips = Math.max(1, Number(document.getElementById('fxStopPips').value) || 40);
+      const maxRiskHkd = portfolioConfig.totalCapital * 0.02;
+
+      // 1 Standard Lot (100,000 units) pip value in HKD
+      let pipValueHkd = 10 * fxRates.USDHKD; // Default for XXX/USD pairs ($10/pip * USDHKD)
+      if (pair === 'USDJPY=X') {
+        const usdjpy = assets.find(a => a.symbol === 'USDJPY=X')?.price || 150;
+        pipValueHkd = (1000 / usdjpy) * fxRates.USDHKD;
+      } else if (pair === 'AUDHKD=X' || pair === 'USDHKD=X') {
+        pipValueHkd = 10; // 10 HKD per pip
+      }
+
+      const stdLots = maxRiskHkd / (stopPips * pipValueHkd);
+      document.getElementById('fxStdPipHkd').textContent = 'HK$' + pipValueHkd.toFixed(2);
+      document.getElementById('fxStdLots').textContent = stdLots.toFixed(2) + ' Lots';
+      document.getElementById('fxMiniLots').textContent = (stdLots * 10).toFixed(1) + ' Mini';
+    }
+
+    // ==================== MODULE 3: PROBABILITY CONE & VOLATILITY ENGINE ====================
+    function populateAssetSelects() {
+      const opts = assets.map(a => `<option value="${a.symbol}">${a.symbol} - ${a.name}</option>`).join('');
+      document.getElementById('volAssetSelect').innerHTML = opts;
+      document.getElementById('stratAssetSelect').innerHTML = opts;
+    }
+
+    function openInVolatility(symbol) {
+      document.getElementById('volAssetSelect').value = symbol;
+      onVolAssetChange();
+      switchSection('volatility');
+    }
+
+    function onVolAssetChange() {
+      const sym = document.getElementById('volAssetSelect').value;
+      const a = assets.find(x => x.symbol === sym) || assets[0];
+      document.getElementById('volSpotInput').value = a.price;
+      document.getElementById('volIvInput').value = a.iv;
+      document.getElementById('volPrevHighInput').value = a.prevHigh;
+      document.getElementById('volPrevLowInput').value = a.prevLow;
+      setVolDaysBase(a.cat === 'CRYPTO' ? 365 : 252);
+    }
+
+    function setVolDaysBase(days) {
+      volDaysBase = days;
+      document.getElementById('volDayBaseBadge').textContent = days === 365 ? '365 日曆日 (全年無休)' : '252 交易日';
+      document.getElementById('btnDays252').className = days === 252 ? 'px-2.5 py-1 rounded bg-amber-500 text-obsidian font-bold' : 'px-2.5 py-1 rounded bg-gray-800 text-gray-300';
+      document.getElementById('btnDays365').className = days === 365 ? 'px-2.5 py-1 rounded bg-amber-500 text-obsidian font-bold' : 'px-2.5 py-1 rounded bg-gray-800 text-gray-300';
+      recalcVolatility();
+    }
+
+    function recalcVolatility() {
+      const spot = Number(document.getElementById('volSpotInput').value) || 100;
+      const iv = (Number(document.getElementById('volIvInput').value) || 20) / 100;
+      const pHigh = Number(document.getElementById('volPrevHighInput').value) || spot;
+      const pLow = Number(document.getElementById('volPrevLowInput').value) || spot;
+      const prevMid = (pHigh + pLow) / 2;
+      document.getElementById('volPrevMidDisplay').textContent = prevMid.toFixed(2);
+
+      const timeframes = [
+        { label: '1 日', days: 1 },
+        { label: '1 星期', days: volDaysBase === 365 ? 7 : 5 },
+        { label: '1 個月', days: volDaysBase === 365 ? 30 : 21 },
+        { label: '2 個月', days: volDaysBase === 365 ? 60 : 42 },
+        { label: '1 季', days: volDaysBase === 365 ? 91 : 63 },
+        { label: '半年', days: volDaysBase === 365 ? 182 : 126 },
+        { label: '1 年', days: volDaysBase }
+      ];
+
+      const rows = timeframes.map(tf => {
+        const sigma = iv * Math.sqrt(tf.days / volDaysBase);
+        return {
+          label: tf.label,
+          l68: prevMid * (1 - sigma * 1.0),
+          mid: prevMid,
+          u68: prevMid * (1 + sigma * 1.0),
+          l80: prevMid * (1 - sigma * 1.28),
+          u80: prevMid * (1 + sigma * 1.28),
+          l90: prevMid * (1 - sigma * 1.645),
+          u90: prevMid * (1 + sigma * 1.645)
+        };
+      });
+
+      // Render Table
+      document.getElementById('volTableBody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-cardHover">
+          <td class="py-2 px-3 text-left font-sans font-medium text-white">${r.label}</td>
+          <td class="py-2 px-2 text-emerald-400">${r.l68.toFixed(2)}</td>
+          <td class="py-2 px-2 text-gray-300">${r.mid.toFixed(2)}</td>
+          <td class="py-2 px-2 text-emerald-400">${r.u68.toFixed(2)}</td>
+          <td class="py-2 px-2 text-amber-400">${r.l80.toFixed(2)}</td>
+          <td class="py-2 px-2 text-amber-400">${r.u80.toFixed(2)}</td>
+          <td class="py-2 px-2 text-red-400">${r.l90.toFixed(2)}</td>
+          <td class="py-2 px-2 text-red-400">${r.u90.toFixed(2)}</td>
+        </tr>
+      `).join('');
+
+      // Intraday Percentile & Alerts
+      const dayRow = rows[0];
+      const dayRange = dayRow.u68 - dayRow.l68;
+      const posPct = dayRange > 0 ? ((spot - dayRow.l68) / dayRange) * 100 : 50;
+      document.getElementById('intradayPosBadge').textContent = `日內 68% 區間百分位: ${posPct.toFixed(1)}%`;
+
+      const alertBox = document.getElementById('volAlertBox');
+      if (posPct >= 85) {
+        alertBox.className = 'p-3 rounded-lg border bg-red-500/10 border-red-500/40 text-red-300 text-xs space-y-1';
+        alertBox.innerHTML = `<div class="font-bold">🔴 日內高追風險紅燈 (${posPct.toFixed(0)}%)</div><div>日內波幅已近耗盡，追高回調機率高，日內交易宜考慮止賺，切忌盲目追入。</div>`;
+      } else if (posPct <= 15) {
+        alertBox.className = 'p-3 rounded-lg border bg-blue-500/10 border-blue-500/40 text-blue-300 text-xs space-y-1';
+        alertBox.innerHTML = `<div class="font-bold">🔵 日內超賣區間 (${posPct.toFixed(0)}%)</div><div>現價接近當日 68% 下限，留意支持位反彈訊號，切忌恐慌追沽。</div>`;
+      } else {
+        alertBox.className = 'p-3 rounded-lg border bg-emerald-500/10 border-emerald-500/30 text-emerald-300 text-xs space-y-1';
+        alertBox.innerHTML = `<div class="font-bold">🟢 日內波幅處於常態區間 (${posPct.toFixed(0)}%)</div><div>現價位於 68% 正常震盪範圍內，可配合策略與 2% 止蝕規則部署。</div>`;
+      }
+
+      if (iv > 0.5) {
+        alertBox.innerHTML += `<div class="text-amber-400 pt-1 border-t border-gray-800">⚠️ 高波動警告 (IV ${(iv*100).toFixed(1)}%)：建議縮減注碼或改用期權垂直價差控制風險。</div>`;
+      }
+
+      // Update Cone Chart
+      if (coneChart) {
+        coneChart.data.labels = rows.map(r => r.label);
+        coneChart.data.datasets[0].data = rows.map(r => r.u90);
+        coneChart.data.datasets[1].data = rows.map(r => r.u68);
+        coneChart.data.datasets[2].data = rows.map(r => r.mid);
+        coneChart.data.datasets[3].data = rows.map(r => r.l68);
+        coneChart.data.datasets[4].data = rows.map(r => r.l90);
+        coneChart.update();
+      }
+    }
+
+    // ==================== MODULE 4: STRATEGY BUILDER & APP 2 BRIDGE ====================
+    function openInStrategy(symbol) {
+      document.getElementById('stratAssetSelect').value = symbol;
+      onStratAssetChange();
+      switchSection('strategy');
+    }
+
+    function onStratAssetChange() {
+      const sym = document.getElementById('stratAssetSelect').value;
+      const a = assets.find(x => x.symbol === sym) || assets[0];
+      const entry = a.price;
+      const stop = Number((entry * 0.96).toFixed(2));
+      const target = Number((entry * 1.12).toFixed(2));
+      document.getElementById('stratEntry').value = entry;
+      document.getElementById('stratStop').value = stop;
+      document.getElementById('stratTarget').value = target;
+      document.getElementById('optStrike').value = Math.round(entry);
+      recalcStrategy();
+    }
+
+    function onInstrumentChange() {
+      const inst = document.getElementById('stratInstrument').value;
+      document.getElementById('optionsFieldsPanel').classList.toggle('hidden', !inst.includes('期權'));
+      recalcStrategy();
+    }
+
+    function recalcStrategy() {
+      const sym = document.getElementById('stratAssetSelect').value;
+      const a = assets.find(x => x.symbol === sym) || assets[0];
+      const entry = Number(document.getElementById('stratEntry').value) || 0;
+      const stop = Number(document.getElementById('stratStop').value) || 0;
+      const target = Number(document.getElementById('stratTarget').value) || 0;
+      const winRate = (Number(document.getElementById('stratWinRate').value) || 45) / 100;
+
+      const isLong = target >= entry;
+      const dirBadge = document.getElementById('directionBadge');
+      dirBadge.textContent = isLong ? '好倉 (LONG)' : '淡倉 (SHORT)';
+      dirBadge.className = isLong
+        ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400'
+        : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-400';
+
+      const riskPerUnit = Math.abs(entry - stop);
+      const rewardPerUnit = Math.abs(target - entry);
+      const rr = riskPerUnit > 0 ? rewardPerUnit / riskPerUnit : 0;
+      const evR = (winRate * rr) - ((1 - winRate) * 1);
+      const maxRiskHkd = portfolioConfig.totalCapital * 0.02;
+
+      document.getElementById('resRR').textContent = `1 : ${rr.toFixed(2)}`;
+      const rrBadge = document.getElementById('resRRBadge');
+      if (rr >= 3) {
+        rrBadge.textContent = '✅ 達標 (波段 ≥ 1:3)';
+        rrBadge.className = 'text-[10px] text-emerald-400 mt-0.5';
+      } else if (rr >= 2) {
+        rrBadge.textContent = '🟡 達日內標準 (≥ 1:2)';
+        rrBadge.className = 'text-[10px] text-amber-400 mt-0.5';
+      } else {
+        rrBadge.textContent = '❌ 低於標準 (< 1:2)';
+        rrBadge.className = 'text-[10px] text-red-400 mt-0.5';
+      }
+
+      document.getElementById('resEV').textContent = `${evR >= 0 ? '+' : ''}${evR.toFixed(2)} R`;
+      document.getElementById('resEVHkd').textContent = `預期 ${evR >= 0 ? '+' : ''}HK$${Math.round(evR * maxRiskHkd).toLocaleString()}`;
+
+      // Currency conversion to HKD
+      let fxToHkd = 1;
+      if (a.currency === 'USD') fxToHkd = fxRates.USDHKD;
+      else if (a.currency === 'JPY') fxToHkd = fxRates.JPYHKD;
+
+      const riskPerUnitHkd = riskPerUnit * fxToHkd;
+      const maxUnits = riskPerUnitHkd > 0 ? Math.floor(maxRiskHkd / riskPerUnitHkd) : 0;
+      const notionalHkd = maxUnits * entry * fxToHkd;
+
+      const inst = document.getElementById('stratInstrument').value;
+      const unitLabel = inst.includes('期權') ? `約 ${Math.max(1, Math.floor(maxUnits / (a.mult || 100)))} 張期權 (對應 ${maxUnits} 股)` : `${maxUnits.toLocaleString()} 股/單位`;
+      document.getElementById('resQty').textContent = unitLabel;
+      document.getElementById('resNotionalHkd').textContent = 'HK$' + Math.round(notionalHkd).toLocaleString();
+
+      // Time window estimation via IV
+      const daysBase = a.cat === 'CRYPTO' ? 365 : 252;
+      const iv = (a.iv || 25) / 100;
+      const reqMovePct = entry > 0 ? rewardPerUnit / entry : 0;
+      const estDays68 = iv > 0 ? Math.ceil(Math.pow(reqMovePct / iv, 2) * daysBase) : 0;
+      document.getElementById('resTimeWindow').textContent = estDays68 <= 1 ? '1 日內 (68% 區間)' : `約 ${estDays68} 個交易日 (68% 信心)`;
+
+      // Volatility vs Stop Distance Warning
+      const oneDayMove = entry * iv / Math.sqrt(daysBase);
+      const warnEl = document.getElementById('stratVolWarning');
+      if (riskPerUnit > 0 && oneDayMove > riskPerUnit) {
+        warnEl.classList.remove('hidden');
+        warnEl.innerHTML = `⚠️ <strong>波動率調倉建議：</strong>標的單日 68% 波幅 (±${oneDayMove.toFixed(2)}) 大於你的止蝕距離 (${riskPerUnit.toFixed(2)})，極易被日內雜訊掃止蝕，建議放寬止蝕並等比例縮減注碼！`;
+      } else {
+        warnEl.classList.add('hidden');
+      }
+    }
+
+    function exportForApp2(copyToClipboard) {
+      const sym = document.getElementById('stratAssetSelect').value;
+      const a = assets.find(x => x.symbol === sym) || assets[0];
+      const entry = Number(document.getElementById('stratEntry').value);
+      const stop = Number(document.getElementById('stratStop').value);
+      const target = Number(document.getElementById('stratTarget').value);
+
+      const payload = {
+        source: 'App 3: Multi-Asset & Options Strategy Expert',
+        exportedAt: new Date().toISOString(),
+        ticker: a.symbol,
+        name: a.name,
+        direction: target >= entry ? 'LONG' : 'SHORT',
+        instrument: document.getElementById('stratInstrument').value,
+        optionsDetail: document.getElementById('stratInstrument').value.includes('期權') ? {
+          moneyness: document.getElementById('optMoneyness').value,
+          side: document.getElementById('optSide').value,
+          type: document.getElementById('optType').value,
+          expiry: document.getElementById('optExpiry').value,
+          strike: Number(document.getElementById('optStrike').value)
+        } : null,
+        strategy: document.getElementById('stratType').value,
+        entryMethod: document.getElementById('stratEntryMethod').value,
+        entryPrice: entry,
+        stopLoss: stop,
+        targetPrice: target,
+        rrText: document.getElementById('resRR').textContent,
+        maxRiskHKD: portfolioConfig.totalCapital * 0.02,
+        suggestedQty: document.getElementById('resQty').textContent,
+        ivPct: a.iv
+      };
+
+      const jsonStr = JSON.stringify(payload, null, 2);
+      if (copyToClipboard) {
+        navigator.clipboard.writeText(jsonStr).then(() => showToast('✅ 已複製 App 2 教練審查包 JSON，請貼上至 App 2！'));
+      } else {
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `app2-coach-plan-${a.symbol}-${new Date().toISOString().slice(0,10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('⬇️ 已下載 App 2 教練審查包 JSON');
+      }
+    }
+
+    // ==================== MODULE 5: TOOLBOX ====================
+    function calcDitm() {
+      const spot = Number(document.getElementById('ditmSpot').value) || 0;
+      const strike = Number(document.getElementById('ditmStrike').value) || 0;
+      const prem = Number(document.getElementById('ditmPrem').value) || 0;
+      const div = Number(document.getElementById('ditmDiv').value) || 0;
+
+      const intrinsic = Math.max(0, spot - strike);
+      const timeVal = Math.max(0, prem - intrinsic);
+      const adjCost = timeVal + div;
+      const premPct = spot > 0 ? (adjCost / spot) * 100 : 0;
+
+      document.getElementById('ditmIntrinsic').textContent = intrinsic.toFixed(2);
+      document.getElementById('ditmTimeVal').textContent = timeVal.toFixed(2);
+      document.getElementById('ditmAdjCost').textContent = adjCost.toFixed(2);
+      document.getElementById('ditmPremPct').textContent = premPct.toFixed(2) + '%';
+    }
+
+    function updateLossRecovery() {
+      const loss = Number(document.getElementById('lossSlider').value);
+      const gain = (loss / (100 - loss)) * 100;
+      document.getElementById('lossSliderLabel').textContent = `-${loss}% ➔ 需賺 +${gain.toFixed(1)}% 回本`;
+    }
+
+    function renderLossRecoveryTable() {
+      const levels = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 90];
+      document.getElementById('lossRecoveryTable').innerHTML = levels.map(x => {
+        const y = (x / (100 - x)) * 100;
+        return `<tr><td class="py-1 text-left text-gray-300">-${x}%</td><td class="py-1 text-gray-400">${100 - x}%</td><td class="py-1 text-red-400 font-bold">+${y.toFixed(1)}%</td></tr>`;
+      }).join('');
+    }
+
+    function renderHkexMonthTable() {
+      const months = [
+        ['1月', 'A', 'M', 'F'], ['2月', 'B', 'N', 'G'], ['3月', 'C', 'O', 'H'],
+        ['4月', 'D', 'P', 'J'], ['5月', 'E', 'Q', 'K'], ['6月', 'F', 'R', 'M'],
+        ['7月', 'G', 'S', 'N'], ['8月', 'H', 'T', 'Q'], ['9月', 'I', 'U', 'U'],
+        ['10月', 'J', 'V', 'V'], ['11月', 'K', 'W', 'X'], ['12月', 'L', 'X', 'Z']
+      ];
+      document.getElementById('hkexMonthTable').innerHTML = months.map(m =>
+        `<tr class="hover:bg-cardHover"><td class="py-1 text-gray-300">${m[0]}</td><td class="py-1 text-emerald-400 font-bold">${m[1]}</td><td class="py-1 text-red-400 font-bold">${m[2]}</td><td class="py-1 text-amber-400 font-bold">${m[3]}</td></tr>`
+      ).join('');
+    }
+
+    // ==================== CHARTS ====================
+    function initCharts() {
+      // 1. Allocation Doughnut
+      allocChart = new Chart(document.getElementById('allocationChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['長線投資 (90%)', '短線投機 (10%)'],
+          datasets: [{ data: [90, 10], backgroundColor: ['#10B981', '#F59E0B'], borderColor: '#111827', borderWidth: 3 }]
+        },
+        options: { cutout: '68%', plugins: { legend: { display: false } } }
+      });
+
+      // 2. Sector Breadth Bar
+      breadthChart = new Chart(document.getElementById('sectorBreadthChart'), {
+        type: 'bar',
+        data: {
+          labels: SECTOR_BREADTH_DATA.map(s => s.name),
+          datasets: [{
+            label: '上升寬度 (%)',
+            data: SECTOR_BREADTH_DATA.map(s => s.pct),
+            backgroundColor: SECTOR_BREADTH_DATA.map(s => s.pct >= 60 ? '#10B981' : (s.pct >= 45 ? '#F59E0B' : '#EF4444')),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, max: 100, grid: { color: '#1F2937' }, ticks: { color: '#9CA3AF', font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { color: '#9CA3AF', font: { size: 10 } } }
+          }
+        }
+      });
+
+      // 3. Probability Cone
+      coneChart = new Chart(document.getElementById('probConeChart'), {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: '90% 上限', data: [], borderColor: '#EF4444', borderDash: [4, 4], tension: 0.3, pointRadius: 2 },
+            { label: '68% 上限', data: [], borderColor: '#10B981', tension: 0.3, pointRadius: 3 },
+            { label: '中位數', data: [], borderColor: '#9CA3AF', borderDash: [2, 2], tension: 0.3, pointRadius: 0 },
+            { label: '68% 下限', data: [], borderColor: '#10B981', tension: 0.3, pointRadius: 3 },
+            { label: '90% 下限', data: [], borderColor: '#EF4444', borderDash: [4, 4], tension: 0.3, pointRadius: 2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#D1D5DB', font: { size: 11 } } } },
+          scales: {
+            y: { grid: { color: '#1F2937' }, ticks: { color: '#9CA3AF' } },
+            x: { grid: { color: '#1F2937' }, ticks: { color: '#9CA3AF' } }
+          }
+        }
+      });
+    }
+
+    // ==================== UI HELPERS & BACKUP ====================
+    function switchSection(id) {
+      ['screener', 'volatility', 'strategy', 'toolbox'].forEach(s => {
+        document.getElementById('sec-' + s).classList.toggle('hidden', s !== id);
+        const btn = document.getElementById('nav-' + s);
+        if (s === id) {
+          btn.className = 'nav-btn tab-active px-3.5 py-2 rounded-lg border text-xs sm:text-sm font-medium whitespace-nowrap transition';
+        } else {
+          btn.className = 'nav-btn px-3.5 py-2 rounded-lg border border-gray-800 bg-card text-gray-300 hover:text-white text-xs sm:text-sm font-medium whitespace-nowrap transition';
+        }
+      });
+    }
+
+    function toggleModal(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function updateUserProfileBadge() {
+      const badge = document.getElementById('userProfileBadge');
+      if (!badge) return;
+      const parts = [userProfile.name, userProfile.broker].filter(Boolean);
+      badge.textContent = parts.length ? `👤 ${parts.join(' • ')}` : '本地用戶';
+    }
+
+    function saveApiSettings() {
+      const url = document.getElementById('apiBaseUrlInput').value.trim();
+      localStorage.setItem(STORAGE_KEYS.API_URL, url);
+
+      userProfile = {
+        name: document.getElementById('userNameInput').value.trim(),
+        broker: document.getElementById('userBrokerInput').value.trim(),
+        note: document.getElementById('userNoteInput').value.trim()
+      };
+      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(userProfile));
+      updateUserProfileBadge();
+
+      const riskPct = Math.max(0.5, Math.min(10, Number(document.getElementById('userRiskPctInput').value) || 2)) / 100;
+      const longPct = Math.max(10, Math.min(100, Number(document.getElementById('userLongPctInput').value) || 90)) / 100;
+      portfolioConfig.maxRiskPct = riskPct;
+      portfolioConfig.longTermPct = longPct;
+      portfolioConfig.shortTermPct = Math.max(0, 1 - longPct);
+      localStorage.setItem(STORAGE_KEYS.PORTFOLIO_CONFIG, JSON.stringify(portfolioConfig));
+
+      renderPortfolioSummary();
+      calcFxLots();
+      recalcStrategy();
+      toggleModal('syncModal');
+      showToast('✅ 已儲存個人資料與風險設定至本機瀏覽器');
+      refreshMarketData(false);
+    }
+
+    function exportLocalBackup() {
+      const data = {
+        app: 'App 3: Multi-Asset & Options Strategy Expert',
+        exportedAt: new Date().toISOString(),
+        wcc_user_profile: userProfile,
+        wcc_portfolio_config: portfolioConfig,
+        wcc_market_cache: { assets, fxRates }
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `app3-local-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ 已匯出本地 JSON 備份');
+    }
+
+    function importLocalBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const d = JSON.parse(ev.target.result);
+          if (d.wcc_user_profile) {
+            userProfile = { ...userProfile, ...d.wcc_user_profile };
+            localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(userProfile));
+            document.getElementById('userNameInput').value = userProfile.name || '';
+            document.getElementById('userBrokerInput').value = userProfile.broker || '';
+            document.getElementById('userNoteInput').value = userProfile.note || '';
+            updateUserProfileBadge();
+          }
+          if (d.wcc_portfolio_config) {
+            portfolioConfig = { ...portfolioConfig, ...d.wcc_portfolio_config };
+            localStorage.setItem(STORAGE_KEYS.PORTFOLIO_CONFIG, JSON.stringify(portfolioConfig));
+            document.getElementById('totalCapitalInput').value = portfolioConfig.totalCapital;
+            document.getElementById('userRiskPctInput').value = (portfolioConfig.maxRiskPct * 100).toFixed(1);
+            document.getElementById('userLongPctInput').value = Math.round(portfolioConfig.longTermPct * 100);
+            renderPortfolioSummary();
+          }
+          if (d.wcc_market_cache && d.wcc_market_cache.assets) {
+            assets = mergeAssetData(DEFAULT_ASSETS, d.wcc_market_cache.assets);
+            saveMarketCache('CACHED');
+            renderAssetTable();
+          }
+          toggleModal('syncModal');
+          showToast('✅ 成功匯入本地 JSON 數據');
+        } catch (err) {
+          showToast('❌ JSON 格式無效');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
