@@ -230,6 +230,9 @@
       <button onclick="switchSection('toolbox')" id="nav-toolbox" class="nav-btn px-3.5 py-2 rounded-lg border border-gray-800 bg-card text-gray-300 hover:text-white text-xs sm:text-sm font-medium whitespace-nowrap transition">
         🧰 4. 期權與風控工具箱
       </button>
+      <button onclick="switchSection('history')" id="nav-history" class="nav-btn px-3.5 py-2 rounded-lg border border-gray-800 bg-card text-gray-300 hover:text-white text-xs sm:text-sm font-medium whitespace-nowrap transition">
+        📜 5. 交易紀錄與真實勝率
+      </button>
     </nav>
 
     <!-- ==================== SECTION 1: OPTIONS-FIRST SCREENER & MULTI-ASSET (MOD 1 & 2) ==================== -->
@@ -269,18 +272,73 @@
         </div>
       </div>
 
-      <!-- Today's Recommended Opportunities Panel (Playbook Engine) -->
-      <div id="opportunitiesPanel" class="hidden space-y-3">
-        <div class="glass-card p-4 border-emerald-500/30">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 class="text-base font-bold text-emerald-400">🔥 今日 Playbook 精選交易機會 (符合 R:R ≥ 1:3.0 與 2% 風控)</h3>
-              <p class="text-xs text-gray-400">依據你上傳的 Trading Playbook 規格書 (PB-01 ~ PB-14) 自動計算建議入場價、止損價、止賺價與落單類型</p>
+      <!-- Today's Recommended Opportunities Panel (Playbook Engine + Hourly Scanner + HSI CBBC + GOLD) -->
+      <div id="opportunitiesPanel" class="hidden space-y-4">
+        <!-- Hourly Scanner & HSI CBBC Header -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Hourly Scanner Status -->
+          <div class="lg:col-span-7 glass-card p-4 border-emerald-500/30 flex flex-col justify-between space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-emerald-400">🔥 今日 Playbook 精選機會 (每小時掃描 • 每4小時至少1個機會)</h3>
+                <p class="text-xs text-gray-400">必含 HSI 恒指與 GOLD 黃金機會，一日可出現多次機會，系統自動記錄於下方日誌</p>
+              </div>
+              <button onclick="runHourlyOpportunityScan(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                🔄 立即掃描市場
+              </button>
             </div>
-            <span class="text-xs px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 font-mono">Playbook Rule Engine Active</span>
+            <div class="grid grid-cols-3 gap-2 text-xs font-mono bg-[#0B0F19] p-2.5 rounded-lg border border-gray-800">
+              <div><span class="text-gray-400 font-sans block">上次掃描時間</span><span id="lastScanTimeText" class="text-white font-bold">--:-- HKT</span></div>
+              <div><span class="text-gray-400 font-sans block">下次自動掃描</span><span id="nextScanTimeText" class="text-amber-400 font-bold">60 分鐘後</span></div>
+              <div><span class="text-gray-400 font-sans block">今日已記錄機會</span><span id="todayOppCountText" class="text-emerald-400 font-bold">0 次</span></div>
+            </div>
           </div>
-          <div id="opportunitiesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <!-- Populated by JS -->
+
+          <!-- HSI Trend & CBBC Street Ratio Card -->
+          <div class="lg:col-span-5 glass-card p-4 border-amber-500/30 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-amber-400">🇭🇰 HSI 恒指趨勢與牛熊證街貨比</h3>
+              <span id="hsiBiasBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400">睇升 (Bullish)</span>
+            </div>
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="text-emerald-400">牛證街貨 <strong id="cbbcBullPct">62%</strong></span>
+              <span class="text-gray-400">街貨比 (可手動微調)</span>
+              <span class="text-red-400">熊證街貨 <strong id="cbbcBearPct">38%</strong></span>
+            </div>
+            <input id="cbbcRatioSlider" type="range" min="15" max="85" value="62" oninput="updateHsiCbbcAnalysis()" class="w-full accent-amber-500 cursor-pointer" />
+            <div id="hsiCbbcSummary" class="text-xs text-gray-300 bg-[#0B0F19] p-2 rounded border border-gray-800">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Opportunities Cards -->
+        <div id="opportunitiesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Auto-Logged Daily Opportunities Table -->
+        <div class="glass-card overflow-hidden">
+          <div class="p-3 border-b border-gray-800 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">🗂️ 當日精選機會與策略自動記錄 (Local-First)</h3>
+            <span class="text-xs text-gray-400">每小時掃描自動追加，保留當日所有機會</span>
+          </div>
+          <div class="overflow-x-auto max-h-60">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#0B0F19] text-gray-400 border-b border-gray-800">
+                  <th class="py-2 px-3">時間 (HKT)</th>
+                  <th class="py-2 px-2">標的</th>
+                  <th class="py-2 px-2">方向</th>
+                  <th class="py-2 px-2">建議策略</th>
+                  <th class="py-2 px-2 text-right">入場 / 止損 / 止賺</th>
+                  <th class="py-2 px-3 text-center">執行記錄</th>
+                </tr>
+              </thead>
+              <tbody id="dailyOppLogBody" class="divide-y divide-gray-800/70">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -710,6 +768,69 @@
       </div>
     </section>
 
+    <!-- ==================== SECTION 5: TRADE HISTORY & TRUE WIN RATE ==================== -->
+    <section id="sec-history" class="hidden space-y-4">
+      <!-- Real Win Rate Stats Header (Anti-Tamper) -->
+      <div class="glass-card p-4 border-amber-500/30 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">📜 交易歷史紀錄與真實勝率 (History & True Win Rate)</h2>
+            <p class="text-xs text-gray-400">🔒 真實審計鎖定：已平倉紀錄不可刪除或竄改，絕不作假灌水勝率</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded bg-red-500/15 border border-red-500/30 text-red-300 font-mono">Anti-Fake Audit Active</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <div class="text-xs text-gray-400">真實勝率 (Win Rate)</div>
+            <div id="histWinRate" class="text-xl font-bold font-mono text-emerald-400">0.0%</div>
+            <div id="histWinLossCount" class="text-xs text-gray-400">0 勝 / 0 負 (共 0 筆)</div>
+          </div>
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <div class="text-xs text-gray-400">累計真實盈虧 (HKD)</div>
+            <div id="histTotalPnl" class="text-xl font-bold font-mono text-white">HK$0</div>
+            <div class="text-xs text-gray-400">僅計已平倉實戰紀錄</div>
+          </div>
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <div class="text-xs text-gray-400">平均實現 R 倍數</div>
+            <div id="histAvgR" class="text-xl font-bold font-mono text-amber-400">0.00 R</div>
+            <div class="text-xs text-gray-400">目標 ≥ +0.50 R</div>
+          </div>
+          <div class="bg-[#0B0F19] border border-gray-800 rounded-lg p-3">
+            <div class="text-xs text-gray-400">持倉中交易 (Open)</div>
+            <div id="histOpenCount" class="text-xl font-bold font-mono text-blue-400">0 筆</div>
+            <div class="text-xs text-gray-400">平倉後自動計入勝率</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trade History Table -->
+      <div class="glass-card overflow-hidden">
+        <div class="p-3 border-b border-gray-800 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">🧾 買入 / 賣出實戰流水帳</h3>
+          <span class="text-xs text-gray-400">可從「今日精選機會」按「標記已買入」新增</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#0B0F19] text-gray-400 border-b border-gray-800">
+                <th class="py-2.5 px-3">開倉時間</th>
+                <th class="py-2.5 px-2">標的 / 方向</th>
+                <th class="py-2.5 px-2">策略</th>
+                <th class="py-2.5 px-2 text-right">買入價</th>
+                <th class="py-2.5 px-2 text-right">賣出價</th>
+                <th class="py-2.5 px-2 text-right">真實盈虧 (HKD)</th>
+                <th class="py-2.5 px-2 text-center">結果 / 操作</th>
+              </tr>
+            </thead>
+            <tbody id="tradeHistoryBody" class="divide-y divide-gray-800/70">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- ==================== USER DETAILS / API / LOCAL BACKUP MODAL ==================== -->
@@ -776,6 +897,8 @@
       MARKET_CACHE: 'wcc_market_cache',
       PORTFOLIO_CONFIG: 'wcc_portfolio_config',
       USER_PROFILE: 'wcc_user_profile',
+      DAILY_OPP_LOG: 'wcc_daily_opp_log',
+      TRADE_HISTORY: 'wcc_trade_history',
       API_URL: 'wcc_api_base_url'
     };
 
@@ -793,6 +916,7 @@
       { symbol: 'SGOV', name: '0-3 Month Treasury ETF', cat: 'US', tier: 'LONG', holdingHkd: 0, currency: 'USD', hasDerivative: false, derivTag: '僅現貨 (收息現金池)', price: 100.42, changePct: 0.02, prevHigh: 100.44, prevLow: 100.39, high52: 100.75, low52: 100.05, iv: 1.5, mult: 1 },
 
       // HKEX Options & Futures
+      { symbol: '^HSI', name: '恒生指數 Hang Seng Index', cat: 'HK', tier: 'SHORT', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: '期指 HSI / 牛熊證 / 期權', price: 20450.00, changePct: 0.95, prevHigh: 20580.00, prevLow: 20180.00, high52: 23241.00, low52: 14794.00, iv: 24.5, mult: 50 },
       { symbol: '0700.HK', name: '騰訊控股 Tencent', cat: 'HK', tier: 'SHORT', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: TCH (100股/張 • ATM活躍)', price: 412.60, changePct: 1.45, prevHigh: 416.00, prevLow: 405.20, high52: 482.00, low52: 260.20, iv: 31.5, mult: 100 },
       { symbol: '0388.HK', name: '香港交易所 HKEX', cat: 'HK', tier: 'SHORT', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: HEX (100股/張 • ATM活躍)', price: 304.20, changePct: 0.92, prevHigh: 308.00, prevLow: 299.40, high52: 397.80, low52: 212.20, iv: 33.8, mult: 100 },
       { symbol: '0823.HK', name: '領展房產基金 Link REIT', cat: 'HK', tier: 'LONG', holdingHkd: 0, currency: 'HKD', hasDerivative: true, derivTag: 'HKATS: LNK (100股/張 • ITM/ATM)', price: 34.15, changePct: -0.44, prevHigh: 34.60, prevLow: 33.85, high52: 43.80, low52: 29.55, iv: 24.0, mult: 100 },
@@ -837,6 +961,9 @@
     let fxRates = { USDHKD: 7.7785, AUDHKD: 4.9850, JPYHKD: 0.0518, EURUSD: 1.0568, GBPUSD: 1.2742, DXY: 106.05 };
     let portfolioConfig = { totalCapital: 1000000, longTermPct: 0.9, shortTermPct: 0.1, maxRiskPct: 0.02 };
     let userProfile = { name: '', broker: '', note: '' };
+    let dailyOppLog = [];
+    let tradeHistory = [];
+    let hourlyScanTimer = null;
     let currentCat = 'ALL';
     let quickFilters = { optionsOnly: false, breakout: false, accumulate: false, highIV: false };
     let volDaysBase = 252;
@@ -858,6 +985,11 @@
       calcDitm();
       renderLossRecoveryTable();
       renderHkexMonthTable();
+      updateHsiCbbcAnalysis();
+      runHourlyOpportunityScan(false);
+      renderTradeHistory();
+      if (hourlyScanTimer) clearInterval(hourlyScanTimer);
+      hourlyScanTimer = setInterval(() => runHourlyOpportunityScan(false), 3600000);
       startPolling();
       refreshMarketData(false);
     }
@@ -896,6 +1028,12 @@
 
         const savedApi = localStorage.getItem(STORAGE_KEYS.API_URL);
         if (savedApi) document.getElementById('apiBaseUrlInput').value = savedApi;
+
+        const savedOppLog = localStorage.getItem(STORAGE_KEYS.DAILY_OPP_LOG);
+        if (savedOppLog) dailyOppLog = JSON.parse(savedOppLog) || [];
+
+        const savedHist = localStorage.getItem(STORAGE_KEYS.TRADE_HISTORY);
+        if (savedHist) tradeHistory = JSON.parse(savedHist) || [];
       } catch (e) {
         assets = JSON.parse(JSON.stringify(DEFAULT_ASSETS));
       }
@@ -1127,55 +1265,168 @@
       }
     }
 
-    function renderOpportunities() {
-      // Evaluate assets against uploaded Playbook rules (PB-01, PB-07, PB-08, PB-12, PB-14)
-      const candidates = assets.map(a => {
+    function updateHsiCbbcAnalysis() {
+      const hsi = assets.find(a => a.symbol === '^HSI') || { price: 20450, changePct: 0.95, prevHigh: 20580, prevLow: 20180 };
+      const bullPct = Number(document.getElementById('cbbcRatioSlider')?.value || 62);
+      const bearPct = 100 - bullPct;
+      if (document.getElementById('cbbcBullPct')) document.getElementById('cbbcBullPct').textContent = bullPct + '%';
+      if (document.getElementById('cbbcBearPct')) document.getElementById('cbbcBearPct').textContent = bearPct + '%';
+
+      let bias = '橫行 (Range)', badgeClass = 'bg-amber-500/20 text-amber-400', note = '';
+      if (hsi.changePct >= 0.6 && bullPct <= 70) {
+        bias = '睇升 (Bullish)';
+        badgeClass = 'bg-emerald-500/20 text-emerald-400';
+        note = `HSI 現報 ${hsi.price.toFixed(0)} (+${hsi.changePct.toFixed(2)}%)，牛熊街貨比 ${bullPct}:${bearPct}，熊證重貨區上方具挾淡倉動力，傾向順勢做多。`;
+      } else if (hsi.changePct <= -0.6 || bullPct > 75) {
+        bias = '睇跌 (Bearish)';
+        badgeClass = 'bg-red-500/20 text-red-400';
+        note = bullPct > 75
+          ? `⚠️ 牛證街貨過度集中 (${bullPct}%)，防殺牛回調風險！HSI 現報 ${hsi.price.toFixed(0)}，宜留意阻力位做淡或對沖。`
+          : `HSI 現報 ${hsi.price.toFixed(0)} (${hsi.changePct.toFixed(2)}%)，弱勢跌穿支持，傾向順勢做淡。`;
+      } else {
+        note = `HSI 現報 ${hsi.price.toFixed(0)}，波幅收窄屬橫行上落市 (${hsi.prevLow.toFixed(0)}–${hsi.prevHigh.toFixed(0)})，牛熊比 ${bullPct}:${bearPct}，宜區間高沽低買。`;
+      }
+      const badge = document.getElementById('hsiBiasBadge');
+      if (badge) {
+        badge.textContent = bias;
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold ' + badgeClass;
+      }
+      const sum = document.getElementById('hsiCbbcSummary');
+      if (sum) sum.textContent = note;
+      return { bias, bullPct, bearPct, hsi };
+    }
+
+    function runHourlyOpportunityScan(manual = false) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('zh-HK', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong' }) + ' HKT';
+      const dateStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' });
+      const nextTime = new Date(now.getTime() + 3600000).toLocaleTimeString('zh-HK', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong' }) + ' HKT';
+
+      if (document.getElementById('lastScanTimeText')) document.getElementById('lastScanTimeText').textContent = timeStr;
+      if (document.getElementById('nextScanTimeText')) document.getElementById('nextScanTimeText').textContent = nextTime;
+
+      const opps = buildPlaybookOpportunities();
+      // Auto-log today's opportunities (allow multiple per day, avoid duplicate within same hour for same symbol)
+      const hourKey = `${dateStr} ${timeStr.slice(0, 2)}`;
+      opps.forEach(o => {
+        const exists = dailyOppLog.some(x => x.hourKey === hourKey && x.symbol === o.asset.symbol);
+        if (!exists || manual) {
+          dailyOppLog.unshift({
+            id: 'OPP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            date: dateStr,
+            time: timeStr,
+            hourKey,
+            symbol: o.asset.symbol,
+            name: o.asset.name,
+            direction: o.direction,
+            strategy: o.strategy,
+            pbCode: o.pbCode,
+            entry: o.entry,
+            stop: o.stop,
+            target: o.target
+          });
+        }
+      });
+      // Keep last 50 logs
+      dailyOppLog = dailyOppLog.slice(0, 50);
+      localStorage.setItem(STORAGE_KEYS.DAILY_OPP_LOG, JSON.stringify(dailyOppLog));
+
+      renderOpportunities(opps);
+      renderDailyOppLog();
+      if (manual) showToast(`🔄 已完成市場掃描，識別 ${opps.length} 個精選機會並自動寫入日誌`);
+    }
+
+    function buildPlaybookOpportunities() {
+      const hsiInfo = updateHsiCbbcAnalysis();
+      const results = [];
+
+      // 1. Mandatory HSI Opportunity (with CBBC Bias)
+      const hsi = hsiInfo.hsi;
+      const hsiAtr = Math.max(180, hsi.price * 0.012);
+      const hsiLong = !hsiInfo.bias.includes('睇跌');
+      const hsiEntry = Math.round(hsi.price);
+      const hsiStop = Math.round(hsiLong ? hsiEntry - hsiAtr : hsiEntry + hsiAtr);
+      const hsiTarget = Math.round(hsiLong ? hsiEntry + hsiAtr * 3.0 : hsiEntry - hsiAtr * 3.0);
+      results.push({
+        asset: hsi,
+        direction: hsiLong ? 'LONG' : 'SHORT',
+        pbCode: 'HSI + CBBC',
+        strategy: hsiInfo.bias.includes('橫行') ? '橫行區間底部買入(底部減X個ATR止損)' : (hsiLong ? '支持位買入' : '阻力位賣出'),
+        orderType: 'Limit (限價單)',
+        entry: hsiEntry,
+        stop: hsiStop,
+        target: hsiTarget,
+        reason: `HSI ${hsiInfo.bias}｜牛熊證街貨比 ${hsiInfo.bullPct}% 牛 : ${hsiInfo.bearPct}% 熊，嚴守 1:3.0 風報比。`
+      });
+
+      // 2. Mandatory GOLD Opportunity
+      const gold = assets.find(a => a.symbol === 'GC=F');
+      if (gold) {
+        const gVol = gold.price * (gold.iv / 100) / Math.sqrt(252);
+        const gEntry = Number((gold.price).toFixed(2));
+        const gStop = Number((gEntry - Math.max(gVol * 1.4, 35)).toFixed(2));
+        const gTarget = Number((gEntry + (gEntry - gStop) * 3.0).toFixed(2));
+        results.push({
+          asset: gold,
+          direction: 'LONG',
+          pbCode: 'GOLD • PB-01',
+          strategy: '上升趨勢線買入(接觸點減X個ATR止損)',
+          orderType: 'Limit (限價單)',
+          entry: gEntry,
+          stop: gStop,
+          target: gTarget,
+          reason: `黃金 (GOLD) 現報 $${gold.price.toFixed(1)}，處於強勢上升結構，順勢回踩進場 (1:3.0)。`
+        });
+      }
+
+      // 3. Other Playbook Opportunities (PB-08 / PB-01 / PB-07)
+      assets.filter(a => a.symbol !== '^HSI' && a.symbol !== 'GC=F').forEach(a => {
         const pct52 = calc52WeekPct(a);
         const dailyVol = a.price * (a.iv / 100) / Math.sqrt(a.cat === 'CRYPTO' ? 365 : 252);
-        let pbCode = '', strategy = '', orderType = 'Limit', entry = a.price, stop = 0, target = 0, reason = '';
-
         if (pct52 >= 80 && a.hasDerivative) {
-          pbCode = 'PB-08 / PB-14';
-          strategy = '右側向上突破交易(VCP)(短線移動平均線止損)';
-          orderType = 'Stop-Limit (止損限價單)';
-          entry = Number((a.prevHigh * 1.002).toFixed(a.cat === 'FX' ? 4 : 2));
-          stop = Number((entry - Math.max(dailyVol * 1.5, entry * 0.025)).toFixed(a.cat === 'FX' ? 4 : 2));
-          target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
-          reason = `處於 52 週強勢突破區 (${pct52.toFixed(0)}%)，符合 Stage 2 順勢突破與 1:3.0 風報比門檻。`;
+          const entry = Number((a.prevHigh * 1.002).toFixed(a.cat === 'FX' ? 4 : 2));
+          const stop = Number((entry - Math.max(dailyVol * 1.5, entry * 0.025)).toFixed(a.cat === 'FX' ? 4 : 2));
+          const target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
+          results.push({
+            asset: a, direction: 'LONG', pbCode: 'PB-08 / PB-14',
+            strategy: '右側向上突破交易(VCP)(短線移動平均線止損)',
+            orderType: 'Stop-Limit (止損限價單)', entry, stop, target,
+            reason: `處於 52 週強勢突破區 (${pct52.toFixed(0)}%)，符合 Stage 2 順勢突破與 1:3.0 門檻。`
+          });
         } else if (pct52 <= 30) {
-          pbCode = 'PB-01 / PB-07';
-          strategy = '低位收集期左側分段儲貨';
-          orderType = 'Limit (限價單)';
-          entry = Number((a.prevLow * 1.005).toFixed(a.cat === 'FX' ? 4 : 2));
-          stop = Number((entry - Math.max(dailyVol * 1.8, entry * 0.03)).toFixed(a.cat === 'FX' ? 4 : 2));
-          target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
-          reason = `處於 52 週低位收集區 (${pct52.toFixed(0)}%)，適合 Limit 掛單於支持位分段吸納。`;
-        } else if (a.hasDerivative && a.iv > 30 && pct52 >= 50) {
-          pbCode = 'PB-01';
-          strategy = '支持位買入';
-          orderType = 'Limit (限價單)';
-          entry = Number(((a.prevHigh + a.prevLow) / 2).toFixed(a.cat === 'FX' ? 4 : 2));
-          stop = Number((a.prevLow - dailyVol * 0.8).toFixed(a.cat === 'FX' ? 4 : 2));
-          target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
-          reason = `整理區中軸回踩，IV ${a.iv.toFixed(1)}% 適合配合期權策略部署。`;
-        } else {
-          return null;
+          const entry = Number((a.prevLow * 1.005).toFixed(a.cat === 'FX' ? 4 : 2));
+          const stop = Number((entry - Math.max(dailyVol * 1.8, entry * 0.03)).toFixed(a.cat === 'FX' ? 4 : 2));
+          const target = Number((entry + (entry - stop) * 3.0).toFixed(a.cat === 'FX' ? 4 : 2));
+          results.push({
+            asset: a, direction: 'LONG', pbCode: 'PB-01 / PB-07',
+            strategy: '低位收集期左側分段儲貨',
+            orderType: 'Limit (限價單)', entry, stop, target,
+            reason: `處於 52 週低位收集區 (${pct52.toFixed(0)}%)，適合 Limit 掛單於支持位分段吸納。`
+          });
         }
-        return { asset: a, pbCode, strategy, orderType, entry, stop, target, reason };
-      }).filter(Boolean).slice(0, 6);
+      });
 
+      return results.slice(0, 6);
+    }
+
+    function renderOpportunities(precomputed) {
+      const candidates = precomputed || buildPlaybookOpportunities();
       document.getElementById('opportunitiesGrid').innerHTML = candidates.map(c => {
         const tierBadge = c.asset.tier === 'LONG'
           ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-xs">長線 90%</span>'
           : '<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 text-xs">短線 10%</span>';
+        const dirBadge = c.direction === 'LONG'
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-xs font-bold">好倉 LONG</span>'
+          : '<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 text-xs font-bold">淡倉 SHORT</span>';
         return `
           <div class="bg-[#0B0F19] border border-gray-800 hover:border-emerald-500/50 rounded-xl p-4 space-y-2.5 transition">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="font-mono font-bold text-white text-base">${c.asset.symbol}</span>
                 <span class="text-xs text-gray-400">${c.asset.name}</span>
               </div>
               <div class="flex items-center gap-1.5">
+                ${dirBadge}
                 ${tierBadge}
                 <span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 font-mono text-xs">${c.pbCode}</span>
               </div>
@@ -1187,11 +1438,140 @@
               <div><div class="text-red-400 font-sans">止損 (Stop)</div><div class="text-red-400 font-bold text-sm">${c.stop}</div></div>
               <div><div class="text-emerald-400 font-sans">止賺 (1:3.0)</div><div class="text-emerald-400 font-bold text-sm">${c.target}</div></div>
             </div>
-            <button onclick="applyOpportunityToStrategy('${c.asset.symbol}', ${c.entry}, ${c.stop}, ${c.target}, '${c.strategy}')"
-              class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
-              ⚡ 一鍵帶入策略精算器 (計算 2% 注碼 & 匯出 App 2)
-            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="applyOpportunityToStrategy('${c.asset.symbol}', ${c.entry}, ${c.stop}, ${c.target}, '${c.strategy}')"
+                class="py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-amber-400 border border-gray-700 text-xs font-bold transition">
+                ⚡ 帶入策略精算器
+              </button>
+              <button onclick="logTradeEntry('${c.asset.symbol}', '${c.direction}', '${c.strategy}', ${c.entry}, ${c.stop}, ${c.target})"
+                class="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                ✅ 標記已買入 (記落 History)
+              </button>
+            </div>
           </div>
+        `;
+      }).join('');
+    }
+
+    function renderDailyOppLog() {
+      const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' });
+      const todayLogs = dailyOppLog.filter(x => x.date === todayStr);
+      if (document.getElementById('todayOppCountText')) {
+        document.getElementById('todayOppCountText').textContent = `${todayLogs.length} 次`;
+      }
+      const tbody = document.getElementById('dailyOppLogBody');
+      if (!tbody) return;
+      if (!dailyOppLog.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-gray-500">暫未有掃描紀錄</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = dailyOppLog.slice(0, 20).map(o => `
+        <tr class="hover:bg-cardHover">
+          <td class="py-2 px-3 font-mono text-gray-400">${o.date.slice(5)} ${o.time}</td>
+          <td class="py-2 px-2 font-mono font-bold text-white">${o.symbol}</td>
+          <td class="py-2 px-2"><span class="${o.direction === 'LONG' ? 'text-emerald-400' : 'text-red-400'} font-bold">${o.direction}</span></td>
+          <td class="py-2 px-2 text-amber-300">${o.strategy}</td>
+          <td class="py-2 px-2 text-right font-mono text-gray-300">${o.entry} / <span class="text-red-400">${o.stop}</span> / <span class="text-emerald-400">${o.target}</span></td>
+          <td class="py-2 px-3 text-center">
+            <button onclick="logTradeEntry('${o.symbol}', '${o.direction}', '${o.strategy}', ${o.entry}, ${o.stop}, ${o.target})" class="px-2 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white transition">標記已買入</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== SECTION 5: TRADE HISTORY & TRUE WIN RATE (ANTI-FAKE) ====================
+    function logTradeEntry(symbol, direction, strategy, entry, stop, target) {
+      const nowStr = new Date().toLocaleString('zh-HK', { hour12: false, timeZone: 'Asia/Hong_Kong' });
+      tradeHistory.unshift({
+        id: 'TRD-' + Date.now(),
+        openedAt: nowStr,
+        closedAt: null,
+        symbol,
+        direction,
+        strategy,
+        entryPrice: Number(entry),
+        stopPrice: Number(stop),
+        targetPrice: Number(target),
+        exitPrice: null,
+        pnlHkd: null,
+        rMultiple: null,
+        status: 'OPEN',
+        locked: false
+      });
+      localStorage.setItem(STORAGE_KEYS.TRADE_HISTORY, JSON.stringify(tradeHistory));
+      renderTradeHistory();
+      showToast(`✅ 已記錄 ${symbol} 買入開倉，可於「5. 交易紀錄與真實勝率」平倉結算`);
+    }
+
+    function closeTrade(id) {
+      const tr = tradeHistory.find(t => t.id === id);
+      if (!tr || tr.locked) return;
+      const input = prompt(`請輸入 ${tr.symbol} 實際賣出/平倉價 (買入價: ${tr.entryPrice}, 止損: ${tr.stopPrice}, 止賺: ${tr.targetPrice})：`, tr.targetPrice);
+      if (input === null) return;
+      const exitPrice = Number(input);
+      if (!exitPrice || exitPrice <= 0) { showToast('❌ 請輸入有效平倉價'); return; }
+
+      const riskPerUnit = Math.abs(tr.entryPrice - tr.stopPrice) || (tr.entryPrice * 0.02);
+      const rawDiff = tr.direction === 'LONG' ? (exitPrice - tr.entryPrice) : (tr.entryPrice - exitPrice);
+      const rMult = rawDiff / riskPerUnit;
+      const maxRiskHkd = portfolioConfig.totalCapital * portfolioConfig.maxRiskPct;
+      const pnlHkd = Math.round(rMult * maxRiskHkd);
+
+      tr.exitPrice = exitPrice;
+      tr.rMultiple = Number(rMult.toFixed(2));
+      tr.pnlHkd = pnlHkd;
+      tr.status = pnlHkd > 0 ? 'WIN' : (pnlHkd < 0 ? 'LOSS' : 'BE');
+      tr.closedAt = new Date().toLocaleString('zh-HK', { hour12: false, timeZone: 'Asia/Hong_Kong' });
+      tr.locked = true; // Anti-fake: permanently locked once closed!
+
+      localStorage.setItem(STORAGE_KEYS.TRADE_HISTORY, JSON.stringify(tradeHistory));
+      renderTradeHistory();
+      showToast(`🔒 已結算並鎖定 ${tr.symbol} (${tr.status} ${tr.rMultiple >= 0 ? '+' : ''}${tr.rMultiple}R)`);
+    }
+
+    function renderTradeHistory() {
+      const closed = tradeHistory.filter(t => t.locked);
+      const open = tradeHistory.filter(t => !t.locked);
+      const wins = closed.filter(t => t.status === 'WIN').length;
+      const losses = closed.filter(t => t.status === 'LOSS').length;
+      const winRate = closed.length > 0 ? (wins / closed.length) * 100 : 0;
+      const totalPnl = closed.reduce((s, t) => s + (t.pnlHkd || 0), 0);
+      const avgR = closed.length > 0 ? closed.reduce((s, t) => s + (t.rMultiple || 0), 0) / closed.length : 0;
+
+      if (document.getElementById('histWinRate')) {
+        document.getElementById('histWinRate').textContent = winRate.toFixed(1) + '%';
+        document.getElementById('histWinLossCount').textContent = `${wins} 勝 / ${losses} 負 (共 ${closed.length} 筆)`;
+        const pnlEl = document.getElementById('histTotalPnl');
+        pnlEl.textContent = `${totalPnl >= 0 ? '+' : '-'}HK$${Math.abs(totalPnl).toLocaleString()}`;
+        pnlEl.className = `text-xl font-bold font-mono ${totalPnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+        document.getElementById('histAvgR').textContent = `${avgR >= 0 ? '+' : ''}${avgR.toFixed(2)} R`;
+        document.getElementById('histOpenCount').textContent = `${open.length} 筆`;
+      }
+
+      const tbody = document.getElementById('tradeHistoryBody');
+      if (!tbody) return;
+      if (!tradeHistory.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-gray-500">暫無真實交易紀錄（絕不預載假數據）。請於「今日精選機會」按「標記已買入」開始記錄。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = tradeHistory.map(t => {
+        const pnlStr = t.locked ? `${t.pnlHkd >= 0 ? '+' : '-'}HK$${Math.abs(t.pnlHkd).toLocaleString()} (${t.rMultiple >= 0 ? '+' : ''}${t.rMultiple}R)` : '--';
+        const pnlCls = !t.locked ? 'text-gray-400' : (t.pnlHkd >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold');
+        const actionCell = t.locked
+          ? `<span class="px-2 py-0.5 rounded ${t.status === 'WIN' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'} font-mono">🔒 ${t.status} (已鎖定)</span>`
+          : `<button onclick="closeTrade('${t.id}')" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-obsidian font-bold transition">🏁 平倉結算</button>`;
+
+        return `
+          <tr class="hover:bg-cardHover">
+            <td class="py-2.5 px-3 font-mono text-gray-400">${t.openedAt}</td>
+            <td class="py-2.5 px-2"><span class="font-mono font-bold text-white">${t.symbol}</span> <span class="${t.direction === 'LONG' ? 'text-emerald-400' : 'text-red-400'} text-[11px]">${t.direction}</span></td>
+            <td class="py-2.5 px-2 text-amber-300">${t.strategy}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-white">${t.entryPrice}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-white">${t.exitPrice ?? '--'}</td>
+            <td class="py-2.5 px-2 text-right font-mono ${pnlCls}">${pnlStr}</td>
+            <td class="py-2.5 px-2 text-center">${actionCell}</td>
+          </tr>
         `;
       }).join('');
     }
@@ -1774,7 +2154,7 @@
 
     // ==================== UI HELPERS & BACKUP ====================
     function switchSection(id) {
-      ['screener', 'volatility', 'strategy', 'toolbox'].forEach(s => {
+      ['screener', 'volatility', 'strategy', 'toolbox', 'history'].forEach(s => {
         document.getElementById('sec-' + s).classList.toggle('hidden', s !== id);
         const btn = document.getElementById('nav-' + s);
         if (s === id) {
